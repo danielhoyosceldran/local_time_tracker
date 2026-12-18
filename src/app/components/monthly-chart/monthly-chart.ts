@@ -8,7 +8,7 @@ import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, Plugin } from 'chart.js';
 import { TimeEntryService } from '../../services/time-entry';
 import { SettingsService } from '../../services/settings.service';
-import { HolidayDatesService } from '../../services/holiday-dates.service';
+import { ExpectedHoursService } from '../../services/expected-hours.service';
 import { ThemeService } from '../../services/theme.service';
 import { cssVar } from '../../utils/css-var';
 import { formatHoursToTime } from '../../utils/format';
@@ -87,7 +87,7 @@ interface PeriodResult {
 export class MonthlyChartComponent implements OnInit, OnDestroy {
   private timeEntryService = inject(TimeEntryService);
   protected settings = inject(SettingsService);
-  private holidays = inject(HolidayDatesService);
+  private expectedHours = inject(ExpectedHoursService);
   private translation = inject(TranslationService);
   private theme = inject(ThemeService);
   private cdr = inject(ChangeDetectorRef);
@@ -250,6 +250,8 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
       this.latestEntries = entries;
       this.refresh();
     });
+    // Holidays and absences move the expected line.
+    this.expectedHours.changes$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh());
     this.runningSub = this.timeEntryService.runningEntry$.subscribe(entry => {
       this.runningEntry = entry ? { startTime: entry.startTime } : null;
       this.updateLiveTick();
@@ -346,32 +348,14 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
 
   private pad(n: number): string { return String(n).padStart(2, '0'); }
 
-  private toDateStr(d: Date): string {
-    return `${d.getFullYear()}-${this.pad(d.getMonth() + 1)}-${this.pad(d.getDate())}`;
-  }
-
   private expectedHoursInRange(start: Date, end: Date): number {
-    const isWorkday = this.settings.isWorkday();
-    const holidaySet = new Set(this.holidays.getHolidayDates());
-    const workdayHours = this.settings.workdayHours();
-    let count = 0;
-    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    const last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-    while (d <= last) {
-      if (isWorkday(d.getDay()) && !holidaySet.has(this.toDateStr(d))) count++;
-      d.setDate(d.getDate() + 1);
-    }
-    return count * workdayHours;
+    return this.expectedHours.inRange(start, end);
   }
 
   private computeForPeriod(period: Period, entries: any[]): PeriodResult {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const truncate = this.settings.truncateWorkedAtToday();
-
-    const isWorkday = this.settings.isWorkday();
-    const holidaySet = new Set(this.holidays.getHolidayDates());
-    const workdayHours = this.settings.workdayHours();
 
     const firstEntryTime = entries.length
       ? entries.reduce((m, e) => Math.min(m, e.startTime), Infinity)
@@ -407,8 +391,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
             .reduce((s, e) => s + e.duration / 3600000, 0);
           data.push(hours);
         }
-        const exp = isWorkday(d.getDay()) && !holidaySet.has(this.toDateStr(d)) ? workdayHours : 0;
-        expectedPerBucket.push(exp);
+        expectedPerBucket.push(this.expectedHours.forDate(d));
       }
       if (runningStartedToday) {
         const dayMs = 24 * 60 * 60 * 1000;
@@ -450,8 +433,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
       const expectedPerBucket: number[] = [];
       for (let i = 0; i < daysInMonth; i++) {
         const d = new Date(year, month, i + 1);
-        const exp = isWorkday(d.getDay()) && !holidaySet.has(this.toDateStr(d)) ? workdayHours : 0;
-        expectedPerBucket.push(exp);
+        expectedPerBucket.push(this.expectedHours.forDate(d));
       }
       if (runningStartedToday) {
         const dayIdx = now.getDate() - 1;

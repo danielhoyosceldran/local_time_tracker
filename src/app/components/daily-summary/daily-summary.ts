@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TimeEntryService } from '../../services/time-entry';
 import { ViewStateService } from '../../services/view-state.service';
 import { SettingsService } from '../../services/settings.service';
+import { ExpectedHoursService } from '../../services/expected-hours.service';
 import { formatDuration, formatClockTime } from '../../utils/format';
 import { DailySummary } from '../../models/time-entry.model';
 import { Observable } from 'rxjs';
@@ -105,6 +106,7 @@ export class DailySummaryComponent {
   private timeEntryService = inject(TimeEntryService);
   private viewState = inject(ViewStateService);
   private settings = inject(SettingsService);
+  private expected = inject(ExpectedHoursService);
 
   todaySummary$: Observable<DailySummary | null> = this.timeEntryService.liveTodaySummary$;
 
@@ -124,12 +126,19 @@ export class DailySummaryComponent {
 
   formatDuration = formatDuration;
 
+  /** Today's target: the workday minus any partial absence. On a day off
+   *  (holiday, full absence, non-workday) it falls back to a full workday. */
+  private todayTargetMs(): number {
+    const hours = this.expected.forDate(new Date());
+    return hours > 0 ? hours * 60 * 60 * 1000 : this.settings.workdayMs();
+  }
+
   getProgress(ms: number): number {
-    return Math.min((ms / this.settings.workdayMs()) * 100, 100);
+    return Math.min((ms / this.todayTargetMs()) * 100, 100);
   }
 
   getRemaining(ms: number): number {
-    return Math.max(this.settings.workdayMs() - ms, 0);
+    return Math.max(this.todayTargetMs() - ms, 0);
   }
 
   // Tiempo restante para que el BALANCE TOTAL llegue a 0, no solo el de hoy.

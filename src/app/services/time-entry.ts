@@ -7,7 +7,8 @@ import {
   isValidTimeEntry, normalizeRunningEntry, normalizeTimeEntry,
 } from '../models/time-entry.model';
 import { take, tap } from 'rxjs';
-import { HolidayDatesService } from './holiday-dates.service';
+import { ExpectedHoursService } from './expected-hours.service';
+import { ABSENCES_STORAGE_KEY } from './absence.service';
 import { SettingsService } from './settings.service';
 import { DeviceIdentityService } from './device-identity.service';
 import { CloudOutboxService } from './cloud/cloud-outbox.service';
@@ -38,7 +39,8 @@ export const KNOWN_STORAGE_KEYS = [
   MARGIN_WINDOW_ENABLED_KEY, MARGIN_WINDOW_START_KEY, MARGIN_WINDOW_END_KEY,
   LUNCH_HOUR_KEY, LUNCH_DURATION_KEY, LUNCH_ENABLED_KEY,
   LUNCH_BREAK_BUTTON_KEY,
-  'timeTrackerHolidays', 'timeTrackerHolidayDates', 'timeTrackerCalendarUrl',
+  'timeTrackerHolidays', 'timeTrackerHolidayDates', ABSENCES_STORAGE_KEY,
+  'timeTrackerCalendarUrl',
   'timeTrackerReminderEnabled', 'timeTrackerReminderTime',
   'timeTrackerReminderMessage', 'timeTrackerReminderSound',
   'timeTrackerPomodoroWork', 'timeTrackerPomodoroBreak',
@@ -67,7 +69,7 @@ export const CLOUD_SETTING_KEYS = KNOWN_STORAGE_KEYS.filter(
   providedIn: 'root'
 })
 export class TimeEntryService implements OnDestroy {
-  private holidayDatesService = inject(HolidayDatesService);
+  private expected = inject(ExpectedHoursService);
   private settings = inject(SettingsService);
   private outbox = inject(CloudOutboxService);
   private device = inject(DeviceIdentityService);
@@ -169,9 +171,9 @@ export class TimeEntryService implements OnDestroy {
       })
     ).subscribe();
 
-    // Recalcular cuando cambien las fechas de vacaciones
+    // Recalcular cuando cambien festivos, vacaciones o ausencias
     this.subscription.add(
-      this.holidayDatesService.holidayDates$.pipe(
+      this.expected.changes$.pipe(
         tap(() => {
           const entries = this._entries$$.getValue();
           this.calculateWeeklySummary(entries);
@@ -633,7 +635,6 @@ export class TimeEntryService implements OnDestroy {
     let totalHoursMs = 0;
     let horasExtraMs = 0;
     const workdayMs = this.settings.workdayMs();
-    const workdayHours = this.settings.workdayHours();
 
     dailyHoursMap.forEach(dailyMs => {
       totalHoursMs += dailyMs;
@@ -642,34 +643,19 @@ export class TimeEntryService implements OnDestroy {
       }
     });
 
-    // Calcular targetHours ajustado según días de vacaciones
-    const holidaysInWeek = this.holidayDatesService.getWeekdayHolidaysInRange(start, end);
-    const targetHours = this.settings.weeklyTargetHours() - (holidaysInWeek.length * workdayHours);
+    // Objetivo semanal menos las horas que quitan festivos, vacaciones y ausencias
+    const targetHours = Math.max(0, this.settings.weeklyTargetHours() - this.expected.hoursOffInRange(start, end));
 
-    // Calcular horas pendientes: solo días laborables desde hoy hasta fin de semana
-    const toLocalDateStr = (d: Date) =>
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
+    // Horas pendientes: lo esperado desde hoy hasta fin de semana
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
-
-    const holidaysSet = new Set(holidaysInWeek);
-    const isWorkday = this.settings.isWorkday();
-    let remainingWorkingDays = 0;
-    const dayIter = new Date(todayStart);
-    while (dayIter <= end) {
-      const dow = dayIter.getDay();
-      if (isWorkday(dow) && !holidaysSet.has(toLocalDateStr(dayIter))) {
-        remainingWorkingDays++;
-      }
-      dayIter.setDate(dayIter.getDate() + 1);
-    }
+    const expectedFromToday = todayStart <= end ? this.expected.inRange(todayStart, end) : 0;
 
     const hoursWorkedFromTodayMs = weekEntries
       .filter(e => e.startTime >= todayStart.getTime())
       .reduce((sum, e) => sum + e.duration, 0);
 
-    const remainingHours = Math.max(0, remainingWorkingDays * workdayHours - hoursWorkedFromTodayMs / (1000 * 60 * 60));
+    const remainingHours = Math.max(0, expectedFromToday - hoursWorkedFromTodayMs / (1000 * 60 * 60));
 
     this._currentWeekSummary$$.next({
       hoursWorked: totalHoursMs / (1000 * 60 * 60),
@@ -768,21 +754,9 @@ export class TimeEntryService implements OnDestroy {
     const todayStr = toLocalDateStr(Date.now());
     const today = new Date(todayStr + 'T23:59:59');
 
-    // Obtener días de vacaciones en el rango (solo L-V)
-    const holidayDates = this.holidayDatesService.getWeekdayHolidaysInRange(firstDate, today);
-    const holidaySet = new Set(holidayDates);
-
-    // Contar días de L-V desde la primera entrada hasta hoy, excluyendo vacaciones
-    let weekdayCount = 0;
-    const currentDate = new Date(firstDate);
-
-    while (currentDate <= today) {
-      const dateStr = toLocalDateStr(currentDate.getTime());
-      if (isWeekday(currentDate.getDay()) && !holidaySet.has(dateStr)) {
-        weekdayCount++;
-      }
-      currentDate.setDate(currentDate.getDate() + 1);
-    }
+    // Horas esperadas desde la primera entrada hasta hoy (festivos, vacaciones
+    // y ausencias ya descontados)
+    const expectedWeekdayHours = this.expected.inRange(firstDate, today);
 
     // Calcular horas trabajadas en L-V y fin de semana
     let weekdayHours = 0;
@@ -799,8 +773,7 @@ export class TimeEntryService implements OnDestroy {
       }
     });
 
-    // Calcular balance: (horas L-V) - (días L-V × workday hours) + horas fin de semana
-    const expectedWeekdayHours = weekdayCount * this.settings.workdayHours();
+    // Balance: (horas en laborables) - (horas esperadas) + horas en no laborables
     const balanceHours = (weekdayHours - expectedWeekdayHours) + weekendHours;
 
     this._globalBalance$$.next({ balanceHours });

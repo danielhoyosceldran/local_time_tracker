@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { KENDO_DATETIMEPICKER } from '@progress/kendo-angular-dateinputs';
 import { TimeEntryService } from '../../services/time-entry';
 import { SettingsService } from '../../services/settings.service';
-import { HolidayDatesService } from '../../services/holiday-dates.service';
+import { ExpectedHoursService } from '../../services/expected-hours.service';
 import { DayGroup, TimeEntry } from '../../models/time-entry.model';
 import { formatDuration, formatHoursToTime, kendoDateTimeFormat } from '../../utils/format';
 import { Observable, combineLatest, map, take } from 'rxjs';
@@ -235,12 +235,12 @@ interface WeekGroup {
 export class IntervalsViewComponent {
   private timeEntryService = inject(TimeEntryService);
   private settings = inject(SettingsService);
-  private holidayDatesService = inject(HolidayDatesService);
+  private expected = inject(ExpectedHoursService);
   private translation = inject(TranslationService);
 
   weekGroups$: Observable<WeekGroup[]> = combineLatest([
     this.timeEntryService.entries$,
-    this.holidayDatesService.holidayDates$
+    this.expected.changes$
   ]).pipe(
     map(([entries]) => this.buildWeekGroups(entries))
   );
@@ -290,7 +290,6 @@ export class IntervalsViewComponent {
       });
     });
 
-    const workdayHours = this.settings.workdayHours();
     const weeklyTarget = this.settings.weeklyTargetHours();
 
     const groups: WeekGroup[] = [];
@@ -298,8 +297,7 @@ export class IntervalsViewComponent {
       data.days.sort((a, b) => b.date.localeCompare(a.date));
 
       const hoursWorked = data.days.reduce((s, d) => s + d.totalDurationMs, 0) / (1000 * 60 * 60);
-      const holidaysInWeek = this.holidayDatesService.getWeekdayHolidaysInRange(data.startDate, data.endDate);
-      const targetHours = Math.max(0, weeklyTarget - holidaysInWeek.length * workdayHours);
+      const targetHours = Math.max(0, weeklyTarget - this.expected.hoursOffInRange(data.startDate, data.endDate));
 
       const { year, week } = this.isoWeek(data.startDate);
       groups.push({

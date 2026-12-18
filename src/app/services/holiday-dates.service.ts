@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { PUBLIC_HOLIDAYS } from '../data/public-holidays';
 import { WriteAccessService } from './write-access.service';
+import { CloudOutboxService } from './cloud/cloud-outbox.service';
 
 const STORAGE_KEY = 'timeTrackerHolidayDates';
 
@@ -24,6 +25,7 @@ export interface PresetOption {
 })
 export class HolidayDatesService {
   private access = inject(WriteAccessService);
+  private outbox = inject(CloudOutboxService);
   private _store$$ = new BehaviorSubject<HolidayStore>(this.loadStore());
 
   // Combined union (back-compat) — anything in here counts as a holiday day.
@@ -61,6 +63,8 @@ export class HolidayDatesService {
     if (!this.access.guard()) return false;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     this._store$$.next(store);
+    // Saved outside the settings modal: queue it for the cloud now.
+    this.outbox.requestSettingsScan();
     return true;
   }
 

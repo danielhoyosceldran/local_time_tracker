@@ -32,7 +32,7 @@ ajuste o preferencia que se guarde en `localStorage`:
    **fuera** del modal de ajustes, llama a `CloudOutboxService.requestSettingsScan()`
    tras escribirlo para que suba al momento (si no, sube en ≤30 s).
 
-**Qué SÍ se incluye:** datos (fichajes, festivos) y todas las preferencias del
+**Qué SÍ se incluye:** datos (fichajes, festivos, ausencias `tt.absences`) y todas las preferencias del
 usuario (jornada, comida, redondeo, pomodoro, recordatorio, calendario, idioma,
 tema, antigüedad y sus felicitaciones…).
 
@@ -170,6 +170,20 @@ los helpers centralizados de [src/app/utils/format.ts](src/app/utils/format.ts):
 
 El almacenamiento interno de horas sigue en `"HH:mm"` 24h; el ajuste solo afecta a
 la presentación.
+
+## Horas esperadas (festivos y ausencias)
+
+Cualquier objetivo, balance o línea de "esperado" sale de
+[ExpectedHoursService](src/app/services/expected-hours.service.ts): jornada en
+laborables, 0 en festivos/vacaciones, menos las horas de una **ausencia**
+(baja, permiso, huelga…; [AbsenceService](src/app/services/absence.service.ts),
+un día completo o N horas, no gasta vacaciones). No recalcules a mano con
+`getWeekdayHolidaysInRange`.
+
+**Cupo de vacaciones por año** (`timeTrackerHolidays` = `{ total, byYear }`, lógica pura en
+[vacation-balance.ts](src/app/utils/vacation-balance.ts)): un año sin valor propio hereda el
+anterior más cercano; editar un año no toca los previos. Lo que sobra de un año pasa al
+siguiente hasta fin de febrero (enero-febrero gastan primero lo arrastrado; no se encadena).
 
 ## Tema oscuro
 

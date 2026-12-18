@@ -6,6 +6,7 @@ import { PomodoroSettingsService } from './pomodoro-settings.service';
 import { ReminderService } from './reminder.service';
 import { HolidayService } from './holiday.service';
 import { HolidayDatesService } from './holiday-dates.service';
+import { AbsenceService } from './absence.service';
 import { CalendarSettingsService } from './calendar-settings.service';
 import { SettingsDraftService } from './settings-draft.service';
 import { TranslationService } from '../i18n';
@@ -25,6 +26,7 @@ export class DataRefreshService {
   private reminder = inject(ReminderService);
   private holiday = inject(HolidayService);
   private holidayDates = inject(HolidayDatesService);
+  private absences = inject(AbsenceService);
   private calendar = inject(CalendarSettingsService);
   private draft = inject(SettingsDraftService);
   private translation = inject(TranslationService);
@@ -38,6 +40,7 @@ export class DataRefreshService {
     this.reminder.reloadFromStorage();
     this.holiday.reloadFromStorage();
     this.holidayDates.reloadFromStorage();
+    this.absences.reloadFromStorage();
     this.calendar.reloadFromStorage();
     this.time.reloadFromStorage();
     await this.draft.load();
