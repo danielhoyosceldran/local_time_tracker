@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.1.0",
+    "date": "2026-12-18",
+    "notes": [
+      "Mark days or hours as not worked (sick leave, permit, strike or another reason, with an optional note): they don't use vacation days and lower the hours expected that day in the weekly target, the balance, the chart and the intervals",
+      "Vacation days are now set per year: a new year starts with the same days as the one before, and changing one year never changes the years before it",
+      "Vacation days left over from one year carry into the next and can be used until the end of February; days taken in January and February use them first",
+      "The holiday calendar can move between years, and Barcelona 2027 public holidays are available as a preset, each with its scope (national, regional or local) on hover",
+      "Month and weekday names in the holiday calendar follow the app language",
+      "On a read-only device, the read-only notice is now a compact chip and controls that change data are blocked"
+    ]
+  },
+  {
     "version": "1.0.0",
     "date": "2026-10-22",
     "notes": [
