@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.2.0",
+    "date": "2026-12-18",
+    "notes": [
+      "Rename the running task in place, and if you forgot to press play, move its start time earlier without stopping the timer",
+      "Keyboard shortcuts: Space or S starts and stops the timer, N adds an interval, \",\" opens settings and \"?\" lists them all",
+      "Adding or editing an interval warns when it overlaps time you already recorded, and offers to close a short gap to the interval next to it",
+      "Optional reminder to clock in on workdays if nothing has been tracked by a time you choose (Settings → Work schedule)",
+      "Optional notification when the running timer completes the hours expected for the day",
+      "Adding an interval now confirms it on the button, and warnings, deleted intervals, edits and the Calendar / Intervals tabs ease in and out instead of jumping"
+    ]
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-18",
     "notes": [
