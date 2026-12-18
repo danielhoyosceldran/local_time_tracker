@@ -226,6 +226,7 @@ export const es: Record<TranslationKey, string> = {
   'quickInterval.endReq': 'Fin',
   'quickInterval.endAfterStart': 'La hora de fin debe ser posterior a la de inicio',
   'quickInterval.addBtn': 'AÑADIR',
+  'quickInterval.added': 'AÑADIDO',
 
   // Daily summary extras
   'daily.progress': 'Progreso diario',

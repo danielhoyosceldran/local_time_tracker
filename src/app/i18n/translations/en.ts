@@ -224,6 +224,7 @@ export const en = {
   'quickInterval.endReq': 'End',
   'quickInterval.endAfterStart': 'End time must be after start time',
   'quickInterval.addBtn': 'ADD',
+  'quickInterval.added': 'ADDED',
 
   // Daily summary extras
   'daily.progress': 'Daily Progress',

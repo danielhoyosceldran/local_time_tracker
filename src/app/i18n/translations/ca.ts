@@ -226,6 +226,7 @@ export const ca: Record<TranslationKey, string> = {
   'quickInterval.endReq': 'Fi',
   'quickInterval.endAfterStart': 'L\'hora de fi ha de ser posterior a la d\'inici',
   'quickInterval.addBtn': 'AFEGIR',
+  'quickInterval.added': 'AFEGIT',
 
   // Daily summary extras
   'daily.progress': 'Progrés diari',

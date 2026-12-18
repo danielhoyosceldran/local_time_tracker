@@ -1,6 +1,7 @@
 // src/app/components/quick-interval-input/quick-interval-input.ts
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { EnterMotionDirective } from '../../shared/enter-motion.directive';
 
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors } from '@angular/forms';
 import { KENDO_DATETIMEPICKER } from '@progress/kendo-angular-dateinputs';
@@ -18,7 +19,7 @@ import { NO_CONFLICTS, checkInterval, recordedIntervals } from '../../utils/inte
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-quick-interval-input',
   standalone: true,
-  imports: [ReactiveFormsModule, KENDO_DATETIMEPICKER, TranslatePipe, WriteActionDirective, IntervalConflictsComponent],
+  imports: [ReactiveFormsModule, KENDO_DATETIMEPICKER, TranslatePipe, WriteActionDirective, IntervalConflictsComponent, EnterMotionDirective],
   template: `
     <div class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white p-4 h-full flex flex-col overflow-y-auto">
       <div class="flex items-center justify-between mb-3">
@@ -76,12 +77,25 @@ import { NO_CONFLICTS, checkInterval, recordedIntervals } from '../../utils/inte
           />
         </div>
 
+        <!-- After a save the form resets to an empty range (so the button is
+             disabled): for a moment it says "Added" instead, at full colour. -->
         <button appWriteAction
           type="submit"
           [disabled]="manualForm.invalid"
-          class="w-full py-4 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.97] text-white font-bold rounded-2xl shadow-lg shadow-indigo-100 transition disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 mt-auto"
+          [class]="justAdded()
+            ? 'w-full py-4 px-4 bg-emerald-500 text-white font-bold rounded-2xl shadow-lg transition-colors mt-auto cursor-default'
+            : 'w-full py-4 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.97] text-white font-bold rounded-2xl shadow-lg shadow-indigo-100 transition disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 mt-auto'"
         >
-          {{ (conflicts().overlaps.length ? 'conflicts.saveAnyway' : 'quickInterval.addBtn') | t }}
+          @if (justAdded()) {
+            <span appEnter="pop" role="status" class="inline-flex items-center justify-center gap-1.5">
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              {{ 'quickInterval.added' | t }}
+            </span>
+          } @else {
+            <span appEnter="fade">{{ (conflicts().overlaps.length ? 'conflicts.saveAnyway' : 'quickInterval.addBtn') | t }}</span>
+          }
         </button>
       </form>
     </div>
@@ -93,6 +107,16 @@ export class QuickIntervalInputComponent {
   private settings = inject(SettingsService);
 
   readonly dateTimeFormat = computed(() => kendoDateTimeFormat(this.settings.timeFormat()));
+
+  /** True for a moment after a save, so the button can confirm it. */
+  readonly justAdded = signal(false);
+  private justAddedTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    // Picking new times means the next interval is on its way: drop the confirmation.
+    this.manualForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.justAdded.set(false));
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.justAddedTimer));
+  }
 
   manualForm: FormGroup = this.fb.group({
     title: [''],
@@ -163,5 +187,9 @@ export class QuickIntervalInputComponent {
       startTime: now,
       endTime: now,
     });
+
+    clearTimeout(this.justAddedTimer);
+    this.justAdded.set(true);
+    this.justAddedTimer = setTimeout(() => this.justAdded.set(false), 1200);
   }
 }
