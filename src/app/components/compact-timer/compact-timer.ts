@@ -111,7 +111,7 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
                   [attr.aria-label]="'timer.startedAtLabel' | t"
                 ></kendo-timepicker>
                 @if (startError()) {
-                  <div class="text-rose-600 text-xs">{{ 'timer.startInFuture' | t }}</div>
+                  <div appEnter="reveal" class="text-rose-600 text-xs">{{ 'timer.startInFuture' | t }}</div>
                 }
                 <app-interval-conflicts
                   class="w-full text-left"

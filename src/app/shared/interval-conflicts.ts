@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { ClockTimePipe } from '../pipes/clock-time.pipe';
 import { IntervalCheck } from '../utils/interval-check';
+import { EnterMotionDirective } from './enter-motion.directive';
 
 /** Overlaps listed by name; the rest are counted. */
 const MAX_LISTED = 3;
@@ -10,16 +11,18 @@ const MAX_LISTED = 3;
  * Warnings for an interval about to be saved (see checkInterval): overlaps
  * with recorded time, and short gaps next to it with a button that closes
  * them. Purely presentational; the form decides what "save anyway" means.
+ * Each warning unfolds as it appears (appEnter "reveal") so the form below
+ * doesn't jump; it goes at once when the times are fixed.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-interval-conflicts',
   standalone: true,
-  imports: [TranslatePipe, ClockTimePipe],
+  imports: [TranslatePipe, ClockTimePipe, EnterMotionDirective],
   template: `
     @let c = check();
     @if (c.overlaps.length) {
-      <div role="alert" class="text-xs p-2 rounded-xl border bg-rose-50 border-rose-200 text-rose-700 space-y-0.5">
+      <div appEnter="reveal" role="alert" class="text-xs p-2 rounded-xl border bg-rose-50 border-rose-200 text-rose-700 space-y-0.5">
         <p class="font-semibold">{{ 'conflicts.overlapTitle' | t }}</p>
         <ul>
           @for (e of c.overlaps.slice(0, maxListed); track e.id) {
@@ -35,7 +38,7 @@ const MAX_LISTED = 3;
       </div>
     }
     @if (c.gapBefore; as g) {
-      <div class="text-xs p-2 rounded-xl border bg-amber-50 border-amber-200 text-amber-800 flex items-center justify-between gap-2">
+      <div appEnter="reveal" class="text-xs p-2 rounded-xl border bg-amber-50 border-amber-200 text-amber-800 flex items-center justify-between gap-2">
         <span class="min-w-0">
           {{ 'conflicts.gapBefore' | t: { minutes: minutes(g.gapMs), title: g.entry.title || ('intervals.noTitle' | t) } }}
         </span>
@@ -46,7 +49,7 @@ const MAX_LISTED = 3;
       </div>
     }
     @if (c.gapAfter; as g) {
-      <div class="text-xs p-2 rounded-xl border bg-amber-50 border-amber-200 text-amber-800 flex items-center justify-between gap-2">
+      <div appEnter="reveal" class="text-xs p-2 rounded-xl border bg-amber-50 border-amber-200 text-amber-800 flex items-center justify-between gap-2">
         <span class="min-w-0">
           {{ 'conflicts.gapAfter' | t: { minutes: minutes(g.gapMs), title: g.entry.title || ('intervals.noTitle' | t) } }}
         </span>

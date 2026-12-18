@@ -65,7 +65,7 @@ import { NO_CONFLICTS, checkInterval, recordedIntervals } from '../../utils/inte
           </div>
 
           @if (manualForm.errors?.['invalidTimeRange'] && (manualForm.touched || manualForm.dirty)) {
-            <div class="text-rose-600 text-xs p-2 bg-rose-50 rounded-xl border border-rose-200">
+            <div appEnter="reveal" class="text-rose-600 text-xs p-2 bg-rose-50 rounded-xl border border-rose-200">
               {{ 'quickInterval.endAfterStart' | t }}
             </div>
           }
