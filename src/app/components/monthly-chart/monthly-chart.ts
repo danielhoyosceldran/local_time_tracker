@@ -1,5 +1,5 @@
 // src/app/components/monthly-chart/monthly-chart.ts
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Subscription, interval } from 'rxjs';
@@ -14,6 +14,7 @@ import { cssVar } from '../../utils/css-var';
 import { formatHoursToTime } from '../../utils/format';
 import { TranslationService } from '../../i18n';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { EASE_OUT, EnterMotionDirective, prefersReducedMotion } from '../../shared/enter-motion.directive';
 
 type Period = 'week' | 'month' | 'year';
 
@@ -30,17 +31,21 @@ interface PeriodResult {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-monthly-chart',
   standalone: true,
-  imports: [BaseChartDirective, CommonModule, TranslatePipe],
+  imports: [BaseChartDirective, CommonModule, TranslatePipe, EnterMotionDirective],
   template: `
     <div class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white p-4 h-full flex flex-col overflow-y-auto">
       <div class="flex items-start justify-between mb-2 gap-2">
         <div class="flex items-center gap-1.5">
-          <h3 class="text-slate-800 font-bold">{{ titleFor(period()) }}</h3>
+          @for (p of [period()]; track p) {
+            <h3 appEnter="fade" class="text-slate-800 font-bold">{{ titleFor(p) }}</h3>
+          }
           <div class="relative group">
             <svg aria-hidden="true" class="w-3.5 h-3.5 text-slate-500 cursor-help" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
-            <div class="absolute left-0 top-full mt-1 z-10 hidden group-hover:block w-56 bg-slate-800 text-white text-xs leading-snug rounded-lg shadow-lg p-2.5 pointer-events-none">
+            <div class="absolute left-0 top-full mt-1 z-10 w-56 bg-slate-800 text-white text-xs leading-snug rounded-lg shadow-lg p-2.5 pointer-events-none
+              invisible opacity-0 scale-95 origin-top-left transition-[opacity,transform,visibility] duration-100 ease-out
+              group-hover:visible group-hover:opacity-100 group-hover:scale-100 group-hover:duration-150">
               <div class="flex items-center gap-2 mb-1">
                 <span class="inline-block w-3 h-1.5 rounded-sm bg-indigo-600"></span>
                 <span>{{ 'monthly.workedArea' | t }}</span>
@@ -58,21 +63,30 @@ interface PeriodResult {
             </div>
           </div>
         </div>
-        <div class="flex gap-2 text-xs font-medium">
+        <!-- Period switch. The active look is a copy of the row clipped to the
+             active button; moving the clip slides background and text together. -->
+        <div #periodRow class="relative flex text-xs font-medium" role="group">
           @for (p of periods; track p) {
             <button
               type="button"
               (click)="setPeriod(p)"
-              class="transition-colors"
-              [class.text-indigo-600]="period() === p"
-              [class.font-semibold]="period() === p"
-              [class.text-slate-500]="period() !== p"
-              [class.hover:text-slate-600]="period() !== p"
+              [attr.aria-pressed]="period() === p"
+              class="px-2.5 py-1 rounded-full text-slate-500 hover:text-slate-700 active:scale-95 transition"
             >{{ labelFor(p) }}</button>
           }
+          <div aria-hidden="true"
+            class="absolute inset-0 flex pointer-events-none"
+            [style.clip-path]="indicatorClip()"
+            [style.opacity]="indicatorClip() ? 1 : 0"
+            [style.transition]="indicatorAnimated ? 'clip-path 250ms var(--ease-in-out)' : 'none'"
+          >
+            @for (p of periods; track p) {
+              <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600">{{ labelFor(p) }}</span>
+            }
+          </div>
         </div>
       </div>
-      <div class="flex-1 min-h-0">
+      <div #chartWrap class="relative flex-1 min-h-0">
         <canvas
           baseChart
           [data]="chartData"
@@ -97,12 +111,35 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
 
   readonly periods: Period[] = ['week', 'month', 'year'];
   private static readonly PERIOD_STORAGE_KEY = 'monthlyChart.period';
+  /** The line drawing itself in, left to right. */
+  private static readonly DRAW_MS = 500;
+  /** The previous period fading out above the new one. */
+  private static readonly CROSSFADE_MS = 200;
   period = signal<Period>(this.loadPeriod());
   worked = signal(0);
   expected = signal(0);
 
   balance = () => this.worked() - this.expected();
   absBalance = () => Math.abs(this.balance());
+
+  private readonly periodRow = viewChild.required<ElementRef<HTMLElement>>('periodRow');
+  /** clip-path showing only the active period; null until measured. */
+  readonly indicatorClip = signal<string | null>(null);
+  /** No transition for the first placement (or with reduced motion). */
+  indicatorAnimated = false;
+  private readonly chartDir = viewChild(BaseChartDirective);
+  private readonly chartWrap = viewChild.required<ElementRef<HTMLElement>>('chartWrap');
+  private readonly injector = inject(Injector);
+  /**
+   * How much of the plot (0–1, left to right) the datasets are drawn over.
+   * Starts at 0 so the first draw shows only the axes before the line draws in.
+   */
+  private drawProgress = prefersReducedMotion() ? 1 : 0;
+  private drawAnim: Animation | null = null;
+  private drawClipped = false;
+  /** Apply the next data update without Chart.js morphing (period change). */
+  private instantUpdate = true;
+  private snapshot: HTMLCanvasElement | null = null;
 
   private latestEntries: any[] = [];
   private firstEntryBucketIndex: number | null = null;
@@ -111,6 +148,25 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   private runningSub: Subscription | null = null;
 
   chartPlugins: Plugin<'line'>[] = [{
+    // Clips the datasets (not the axes) to the part already drawn in.
+    id: 'drawIn',
+    beforeDatasetsDraw: (chart) => {
+      if (this.drawProgress >= 1) return;
+      const { left, top, width, height } = chart.chartArea;
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.beginPath();
+      // Pad so points and the line width at the edges aren't cut.
+      ctx.rect(left - 6, top - 6, (width + 12) * this.drawProgress, height + 12);
+      ctx.clip();
+      this.drawClipped = true;
+    },
+    afterDatasetsDraw: (chart) => {
+      if (!this.drawClipped) return;
+      chart.ctx.restore();
+      this.drawClipped = false;
+    },
+  }, {
     id: 'firstEntryMarker',
     afterDatasetsDraw: (chart) => {
       if (!this.settings.showExpectedLine()) return;
@@ -196,8 +252,13 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     return {
       responsive: true,
       maintainAspectRatio: false,
-      // Chart.js defaults to 1000ms on every update (data, period, theme flip).
-      animation: reduceMotion ? false : { duration: 400, easing: 'easeOutQuart' },
+      // Live updates (new entries, the running timer, theme flips) morph the
+      // line in place; Chart.js defaults to 1000ms. A period change swaps the
+      // data at once instead and draws the new line in (see drawIn).
+      animation: reduceMotion ? false : {
+        duration: () => (this.instantUpdate ? 0 : 300),
+        easing: 'easeOutQuint',
+      },
       scales: {
         y: {
           beginAtZero: true,
@@ -215,6 +276,8 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
       plugins: {
         legend: { display: false },
         tooltip: {
+          // Moving between points retargets; keep it quick.
+          animation: reduceMotion ? false : { duration: 150, easing: 'easeOutQuint' },
           backgroundColor: tooltipBg,
           titleColor: tooltipText,
           bodyColor: tooltipText,
@@ -227,6 +290,23 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   }
 
   constructor() {
+    // First appearance: the line draws itself in over the axes.
+    afterNextRender(() => this.drawIn());
+    this.destroyRef.onDestroy(() => {
+      this.drawAnim?.cancel();
+      this.snapshot?.remove();
+    });
+
+    // Place the period indicator once laid out, then keep it on the active
+    // button when labels change width (language) or the card resizes.
+    afterNextRender(() => {
+      const row = this.periodRow().nativeElement;
+      const ro = new ResizeObserver(() => this.placeIndicator());
+      ro.observe(row);
+      this.destroyRef.onDestroy(() => ro.disconnect());
+      this.placeIndicator();
+      requestAnimationFrame(() => (this.indicatorAnimated = !prefersReducedMotion()));
+    });
     effect(() => {
       // re-run when the settings change
       this.settings.showExpectedLine();
@@ -265,12 +345,92 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   }
 
   setPeriod(p: Period): void {
+    if (p === this.period()) return;
     this.period.set(p);
+    this.placeIndicator();
     try {
       localStorage.setItem(MonthlyChartComponent.PERIOD_STORAGE_KEY, p);
     } catch {}
+    // Bucket counts (7/31/53) and the y range differ between periods, so a
+    // Chart.js morph would scramble the points. Instead the old chart fades
+    // out on top while the new line draws itself in underneath.
+    this.crossfadeOut();
+    this.instantUpdate = true;
+    this.drawProgress = prefersReducedMotion() ? 1 : 0;
     this.updateLiveTick();
     this.refresh();
+    afterNextRender(() => this.drawIn(), { injector: this.injector });
+  }
+
+  /** Reveal the datasets left to right, eased with --ease-out. */
+  private drawIn(): void {
+    this.instantUpdate = false;
+    this.drawAnim?.cancel();
+    const chart = this.chartDir()?.chart;
+    if (!chart || prefersReducedMotion() || typeof Animation === 'undefined') {
+      this.drawProgress = 1;
+      chart?.draw();
+      return;
+    }
+    // A target-less WAAPI animation is the clock: its computed progress
+    // already has the easing applied, so the curve is the app's token.
+    const anim = new Animation(
+      new KeyframeEffect(null, [], { duration: MonthlyChartComponent.DRAW_MS, easing: EASE_OUT }),
+    );
+    this.drawAnim = anim;
+    anim.play();
+    const frame = () => {
+      if (this.drawAnim !== anim) return;
+      const done = anim.playState === 'finished';
+      this.drawProgress = done ? 1 : anim.effect?.getComputedTiming().progress ?? 0;
+      chart.draw();
+      if (!done) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  /** Lay a still of the current chart over it and fade that out. */
+  private crossfadeOut(): void {
+    const canvas = this.chartDir()?.chart?.canvas;
+    this.snapshot?.remove();
+    this.snapshot = null;
+    if (!canvas || !canvas.width || typeof canvas.animate !== 'function') return;
+    const still = document.createElement('canvas');
+    still.width = canvas.width;
+    still.height = canvas.height;
+    still.getContext('2d')?.drawImage(canvas, 0, 0);
+    still.setAttribute('aria-hidden', 'true');
+    Object.assign(still.style, {
+      position: 'absolute',
+      left: `${canvas.offsetLeft}px`,
+      top: `${canvas.offsetTop}px`,
+      width: `${canvas.clientWidth}px`,
+      height: `${canvas.clientHeight}px`,
+      pointerEvents: 'none',
+    });
+    this.chartWrap().nativeElement.appendChild(still);
+    this.snapshot = still;
+    const fade = still.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: MonthlyChartComponent.CROSSFADE_MS,
+      easing: EASE_OUT,
+      fill: 'forwards',
+    });
+    const remove = () => {
+      still.remove();
+      if (this.snapshot === still) this.snapshot = null;
+    };
+    fade.onfinish = remove;
+    fade.oncancel = remove;
+  }
+
+  private placeIndicator(): void {
+    const row = this.periodRow?.()?.nativeElement;
+    if (!row) return;
+    const btn = row.querySelectorAll<HTMLElement>('button')[this.periods.indexOf(this.period())];
+    if (!btn || !row.offsetWidth) return;
+    const left = btn.offsetLeft;
+    const right = row.offsetWidth - left - btn.offsetWidth;
+    this.indicatorClip.set(`inset(0 ${right}px 0 ${left}px round 9999px)`);
   }
 
   private updateLiveTick(): void {
