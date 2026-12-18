@@ -1,5 +1,5 @@
 // src/app/components/compact-timer/compact-timer.ts
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TimeEntryService } from '../../services/time-entry';
 import { RunningTimeEntry } from '../../models/time-entry.model';
@@ -16,12 +16,13 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { CloudSyncIndicatorComponent } from '../cloud-sync-indicator/cloud-sync-indicator';
 import { EnterMotionDirective } from '../../shared/enter-motion.directive';
 import { WriteActionDirective } from '../../shared/write-action.directive';
+import { RollDigitsDirective } from '../../shared/roll-digits.directive';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-compact-timer',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, KENDO_TIMEPICKER, ClockTimePipe, IntervalConflictsComponent, TranslatePipe, CloudSyncIndicatorComponent, EnterMotionDirective, WriteActionDirective],
+  imports: [CommonModule, ReactiveFormsModule, KENDO_TIMEPICKER, ClockTimePipe, IntervalConflictsComponent, TranslatePipe, CloudSyncIndicatorComponent, EnterMotionDirective, WriteActionDirective, RollDigitsDirective],
   template: `
     <div
       class="backdrop-blur-xl rounded-2xl shadow-sm border p-4 h-full flex flex-col overflow-y-auto transition-colors duration-300"
@@ -82,9 +83,11 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
 
         <!-- Time Display -->
         <div appEnter class="flex-1 flex flex-col items-center justify-center rounded-xl p-6 mb-4">
-          <div class="text-5xl font-extrabold font-mono tracking-tighter text-indigo-600 mb-2">
-            {{ runningTime$ | async }}
-          </div>
+          <div class="text-5xl font-extrabold font-mono tracking-tighter text-indigo-600 mb-2"
+            [appRollDigits]="runningTime$ | async"
+            [roll]="rollStart()"
+            (rolled)="rollStart.set(false)"
+          ></div>
           <div class="text-center">
             <input appWriteAction
               #runTitle
@@ -192,12 +195,25 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
             />
           </div>
 
-          <button appWriteAction
-            type="submit"
-            class="w-full py-4 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.97] text-white font-bold rounded-2xl shadow-lg shadow-indigo-100 transition mt-auto"
-          >
-            {{ 'timer.startBtn' | t }}
-          </button>
+          <div class="mt-auto space-y-3">
+            @if (lastRecorded(); as recorded) {
+              <!-- The total that was just saved, dropping into place -->
+              <div animate.leave="tt-leave" role="status"
+                class="flex items-center justify-center gap-1.5 text-sm font-medium text-emerald-700">
+                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                </svg>
+                <span class="font-mono font-bold tracking-tight" [appRollDigits]="recorded" [roll]="true" rollFrom="above"></span>
+                <span>{{ 'timer.recorded' | t }}</span>
+              </div>
+            }
+            <button appWriteAction
+              type="submit"
+              class="w-full py-4 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.97] text-white font-bold rounded-2xl shadow-lg shadow-indigo-100 transition"
+            >
+              {{ 'timer.startBtn' | t }}
+            </button>
+          </div>
         </form>
       }
     </div>
@@ -207,6 +223,16 @@ export class CompactTimerComponent {
   private timeEntryService = inject(TimeEntryService);
   private fb = inject(FormBuilder);
   private settings = inject(SettingsService);
+  private destroyRef = inject(DestroyRef);
+
+  /**
+   * Set by a click on START so the new running view rolls its digits in.
+   * Keyboard shortcuts and remote starts don't set it: those stay instant.
+   */
+  readonly rollStart = signal(false);
+  /** Duration just recorded by a click on STOP, shown for a few seconds. */
+  readonly lastRecorded = signal<string | null>(null);
+  private recordedTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly timeFormat = computed(() => kendoTimeFormat(this.settings.timeFormat()));
 
@@ -245,6 +271,10 @@ export class CompactTimerComponent {
 
   timerForm: FormGroup = this.fb.group({ title: [''] });
 
+  constructor() {
+    this.destroyRef.onDestroy(() => clearTimeout(this.recordedTimer));
+  }
+
   runningEntry$: Observable<RunningTimeEntry | null> = this.timeEntryService.runningEntry$;
   // Any device signed in to the account may stop a shared timer; the origin is
   // still shown so it's clear where it was started.
@@ -279,7 +309,8 @@ export class CompactTimerComponent {
 
   startTracking(): void {
     const { title } = this.timerForm.value;
-    this.timeEntryService.startTracking(title ? title.trim() : null, null);
+    this.clearRecorded();
+    this.rollStart.set(this.timeEntryService.startTracking(title ? title.trim() : null, null));
     this.timerForm.reset();
   }
 
@@ -309,7 +340,17 @@ export class CompactTimerComponent {
 
   stopTracking(): void {
     this.editingStart.set(false);
-    this.timeEntryService.stopTracking();
+    this.rollStart.set(false);
+    const entry = this.timeEntryService.stopTracking();
+    if (!entry) return;
+    this.clearRecorded();
+    this.lastRecorded.set(formatDuration(entry.duration));
+    this.recordedTimer = setTimeout(() => this.lastRecorded.set(null), 3000);
+  }
+
+  private clearRecorded(): void {
+    clearTimeout(this.recordedTimer);
+    this.lastRecorded.set(null);
   }
 
   startLunch(): void {

@@ -217,6 +217,7 @@ export const en = {
   'timer.taskName': 'Task name...',
   'timer.startBtn': 'START',
   'timer.stopBtn': 'STOP',
+  'timer.recorded': 'recorded',
 
   // Quick interval extras
   'quickInterval.taskName': 'Task name...',

@@ -503,10 +503,11 @@ export class TimeEntryService implements OnDestroy {
 
   // --- Core Logic: Start/Stop Tracking ---
 
-  startTracking(title: string | null, description: string | null): void {
+  /** Returns true if the timer is now running (false if one already was or the write was refused). */
+  startTracking(title: string | null, description: string | null): boolean {
     if (this._runningEntry$$.getValue()) {
       console.warn('A task is already running. Stop it first.');
-      return;
+      return false;
     }
     const now = Date.now();
     const newRunningEntry: RunningTimeEntry = {
@@ -518,7 +519,7 @@ export class TimeEntryService implements OnDestroy {
       duration: 0,
       startedBy: this.device.current(),
     };
-    this.saveRunningEntry(newRunningEntry); // persists + queues for the cloud
+    return this.saveRunningEntry(newRunningEntry); // persists + queues for the cloud
   }
 
   /**

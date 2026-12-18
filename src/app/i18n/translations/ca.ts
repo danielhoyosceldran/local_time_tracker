@@ -219,6 +219,7 @@ export const ca: Record<TranslationKey, string> = {
   'timer.taskName': 'Nom de la tasca...',
   'timer.startBtn': 'INICIAR',
   'timer.stopBtn': 'ATURAR',
+  'timer.recorded': 'registrat',
 
   // Quick interval extras
   'quickInterval.taskName': 'Nom de la tasca...',
