@@ -8,6 +8,7 @@ import { TranslationService, Language } from '../i18n';
 import { ThemeService, ThemeMode } from './theme.service';
 import { CloudOutboxService } from './cloud/cloud-outbox.service';
 import { WriteAccessService } from './write-access.service';
+import { WorkAlertsService } from './work-alerts.service';
 
 /**
  * Staging layer for the settings modal. Sections write to this draft; nothing
@@ -22,6 +23,7 @@ export class SettingsDraftService {
   private themeService = inject(ThemeService);
   private cloudOutbox = inject(CloudOutboxService);
   private access = inject(WriteAccessService);
+  private workAlerts = inject(WorkAlertsService);
 
   // General
   readonly language = signal<Language>('en');
@@ -35,6 +37,8 @@ export class SettingsDraftService {
   readonly timeFormat = signal<TimeFormat>('24h');
   readonly showExpectedLine = signal<boolean>(true);
   readonly truncateWorkedAtToday = signal<boolean>(true);
+  readonly clockInEnabled = signal(false);
+  readonly clockInTime = signal('09:15');
 
   // Auto-round
   readonly marginEnabled = signal(false);
@@ -65,6 +69,8 @@ export class SettingsDraftService {
     this.timeFormat.set(this.settings.timeFormat());
     this.showExpectedLine.set(this.settings.showExpectedLine());
     this.truncateWorkedAtToday.set(this.settings.truncateWorkedAtToday());
+    this.clockInEnabled.set(this.workAlerts.clockInEnabled());
+    this.clockInTime.set(this.workAlerts.clockInTime());
 
     this.marginEnabled.set(await firstValueFrom(this.timeEntry.marginEnabled$.pipe(take(1))));
     this.marginMinutes.set(await firstValueFrom(this.timeEntry.marginMinutes$.pipe(take(1))));
@@ -95,6 +101,8 @@ export class SettingsDraftService {
     this.settings.setTimeFormat(this.timeFormat());
     this.settings.setShowExpectedLine(this.showExpectedLine());
     this.settings.setTruncateWorkedAtToday(this.truncateWorkedAtToday());
+    this.workAlerts.setClockInEnabled(this.clockInEnabled());
+    this.workAlerts.setClockInTime(this.clockInTime());
 
     this.timeEntry.setMarginEnabled(this.marginEnabled());
     this.timeEntry.setMarginMinutes(this.marginMinutes());

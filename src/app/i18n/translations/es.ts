@@ -411,6 +411,12 @@ export const es: Record<TranslationKey, string> = {
   'conflicts.startAt': 'Empezar a las {time}',
   'conflicts.endAt': 'Terminar a las {time}',
   'conflicts.saveAnyway': 'Guardar igualmente',
+  'workday.clockInReminder': 'Recordatorio de entrada',
+  'workday.clockInReminderHint': 'Te avisa en días laborables si a esta hora no has fichado nada (no en festivos, vacaciones ni ausencias)',
+  'workday.clockInTime': 'Avisar a las',
+  'workday.notificationsBlocked': 'El navegador bloquea las notificaciones de este sitio: solo oirás el sonido. Permítelas en la configuración del sitio.',
+  'alerts.clockInTitle': 'Aún no has fichado',
+  'alerts.clockInBody': 'Hoy es laborable y no hay nada registrado. ¿Arrancas el temporizador?',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Trabajo (min)',

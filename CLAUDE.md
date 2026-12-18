@@ -41,7 +41,8 @@ del gráfico (`monthlyChart.period`), el seguimiento de release notes
 (`release-notes-*`) y el estado en memoria de pestañas.
 
 **Claves locales del dispositivo (nunca en backup ni en la nube):** `tt.deviceId`,
-`tt.lastExportAt` (fecha del último export, para el aviso de backup) y todo
+`tt.lastExportAt` (fecha del último export, para el aviso de backup),
+`tt.alerts.fired` (avisos de jornada ya mostrados hoy) y todo
 `tt.cloud.*` (config del proyecto, sesión, outbox, filas rechazadas, backup de
 cambios descartados al perder el mutex, cursores, sombra y dueño de la caché). `timeTrackerPomodoroState` sí va en el backup, pero no a la
 nube (es estado en ejecución).

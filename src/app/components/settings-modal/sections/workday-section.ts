@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { KENDO_TIMEPICKER } from '@progress/kendo-angular-dateinputs';
+import { kendoTimeFormat } from '../../../utils/format';
+import { NotificationService } from '../../../services/notification.service';
 import { CommonModule } from '@angular/common';
 import { DayOfWeek, TimeFormat } from '../../../services/settings.service';
 import { SettingsDraftService } from '../../../services/settings-draft.service';
@@ -22,6 +25,7 @@ import { TranslationService } from '../../../i18n';
     SegmentedComponent,
     ToggleComponent,
     TranslatePipe,
+    KENDO_TIMEPICKER,
   ],
   template: `
     <app-settings-section [title]="'workday.title' | t" iconBg="bg-slate-900 text-white">
@@ -90,12 +94,62 @@ import { TranslationService } from '../../../i18n';
           (changed)="draft.truncateWorkedAtToday.set($event)"
         />
       </app-setting-row>
+
+      <app-setting-row [label]="'workday.clockInReminder' | t" [hint]="'workday.clockInReminderHint' | t">
+        <app-toggle
+          [checked]="draft.clockInEnabled()"
+          (changed)="setClockIn($event)"
+        />
+      </app-setting-row>
+
+      @if (draft.clockInEnabled()) {
+        <app-setting-row [label]="'workday.clockInTime' | t">
+          <kendo-timepicker
+            class="!w-28"
+            [value]="clockInDate()"
+            (valueChange)="onClockInTime($event)"
+            [format]="timeFormat()"
+            [steps]="{ hour: 1, minute: 5 }"
+            [fillMode]="'outline'"
+            [size]="'small'"
+          ></kendo-timepicker>
+        </app-setting-row>
+      }
+
+      @if (notificationsBlocked()) {
+        <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
+          {{ 'workday.notificationsBlocked' | t }}
+        </p>
+      }
     </app-settings-section>
   `,
 })
 export class WorkdaySectionComponent {
   draft = inject(SettingsDraftService);
   private translation = inject(TranslationService);
+  private notifications = inject(NotificationService);
+
+  readonly timeFormat = computed(() => kendoTimeFormat(this.draft.timeFormat()));
+  /** The browser refused notifications: alerts will only play their sound. */
+  readonly notificationsBlocked = signal(false);
+
+  clockInDate(): Date {
+    const [h, m] = this.draft.clockInTime().split(':').map(Number);
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d;
+  }
+
+  onClockInTime(d: Date | null): void {
+    if (!d) return;
+    this.draft.clockInTime.set(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+  }
+
+  /** Turning an alert on is the moment to ask for permission (it needs a click). */
+  async setClockIn(on: boolean): Promise<void> {
+    this.draft.clockInEnabled.set(on);
+    if (on) this.notificationsBlocked.set(!(await this.notifications.requestPermission()));
+  }
 
   readonly dayIndexes: DayOfWeek[] = [1, 2, 3, 4, 5, 6, 0];
   get firstDayOptions(): SegmentedOption<DayOfWeek>[] {

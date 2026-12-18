@@ -14,6 +14,7 @@ import { CloudFirstConnectionComponent } from './components/cloud-first-connecti
 import { StorageFullBannerComponent } from './components/storage-full-banner/storage-full-banner';
 import { EditLockBannerComponent } from './components/edit-lock-banner/edit-lock-banner';
 import { markMotionReady } from './shared/enter-motion.directive';
+import { WorkAlertsService } from './services/work-alerts.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +36,8 @@ export class AppComponent implements OnInit {
   private translation = inject(TranslationService);
   private theme = inject(ThemeService);
   private cloudSync = inject(CloudSyncService);
+  // Clock-in / daily-goal notifications run for as long as the app is open.
+  private workAlerts = inject(WorkAlertsService);
 
   constructor() {
     // Entrance motion is for state changes, not for the page appearing. The

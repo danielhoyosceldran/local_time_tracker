@@ -411,6 +411,12 @@ export const ca: Record<TranslationKey, string> = {
   'conflicts.startAt': 'Comença a les {time}',
   'conflicts.endAt': 'Acaba a les {time}',
   'conflicts.saveAnyway': 'Desa igualment',
+  'workday.clockInReminder': 'Recordatori d\'entrada',
+  'workday.clockInReminderHint': 'T\'avisa els dies laborables si a aquesta hora no has fitxat res (no en festius, vacances ni absències)',
+  'workday.clockInTime': 'Avisa a les',
+  'workday.notificationsBlocked': 'El navegador bloqueja les notificacions d\'aquest lloc: només sentiràs el so. Permet-les a la configuració del lloc.',
+  'alerts.clockInTitle': 'Encara no has fitxat',
+  'alerts.clockInBody': 'Avui és laborable i no hi ha res registrat. Engegues el temporitzador?',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Treball (min)',

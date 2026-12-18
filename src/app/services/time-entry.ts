@@ -51,6 +51,7 @@ export const KNOWN_STORAGE_KEYS = [
   'tt.showExpectedLine', 'tt.truncateWorkedAtToday',
   'tt.companyStartDate', 'tt.tenureCelebrations',
   'tt.language', 'tt.themeMode',
+  'tt.clockInReminderEnabled', 'tt.clockInReminderTime',
 ];
 // NOTE: device-local keys are intentionally NOT listed: `tt.deviceId` and the
 // cloud connection state (`tt.cloud.*`: project config, auth session, outbox,

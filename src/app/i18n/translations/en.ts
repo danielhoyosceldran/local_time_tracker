@@ -409,6 +409,12 @@ export const en = {
   'conflicts.startAt': 'Start at {time}',
   'conflicts.endAt': 'End at {time}',
   'conflicts.saveAnyway': 'Save anyway',
+  'workday.clockInReminder': 'Clock-in reminder',
+  'workday.clockInReminderHint': 'Notifies you on workdays when nothing has been tracked by this time (not on holidays, vacations or absences)',
+  'workday.clockInTime': 'Remind at',
+  'workday.notificationsBlocked': 'The browser is blocking notifications for this site: you will only hear the sound. Allow them in the site settings.',
+  'alerts.clockInTitle': 'Haven\'t clocked in yet',
+  'alerts.clockInBody': 'It\'s a workday and nothing has been tracked today. Start the timer?',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Work (min)',
