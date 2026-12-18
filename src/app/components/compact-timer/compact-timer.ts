@@ -7,6 +7,9 @@ import { formatDuration, kendoTimeFormat } from '../../utils/format';
 import { KENDO_TIMEPICKER } from '@progress/kendo-angular-dateinputs';
 import { SettingsService } from '../../services/settings.service';
 import { ClockTimePipe } from '../../pipes/clock-time.pipe';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { IntervalConflictsComponent } from '../../shared/interval-conflicts';
+import { NO_CONFLICTS, checkInterval } from '../../utils/interval-check';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, combineLatest, map } from 'rxjs';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -18,7 +21,7 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-compact-timer',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, KENDO_TIMEPICKER, ClockTimePipe, TranslatePipe, CloudSyncIndicatorComponent, EnterMotionDirective, WriteActionDirective],
+  imports: [CommonModule, ReactiveFormsModule, KENDO_TIMEPICKER, ClockTimePipe, IntervalConflictsComponent, TranslatePipe, CloudSyncIndicatorComponent, EnterMotionDirective, WriteActionDirective],
   template: `
     <div
       class="backdrop-blur-xl rounded-2xl shadow-sm border p-4 h-full flex flex-col overflow-y-auto transition-colors duration-300"
@@ -101,7 +104,7 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
                 <kendo-timepicker
                   class="!w-32"
                   [value]="startDraft()"
-                  (valueChange)="startDraft.set($event); startError.set(false)"
+                  (valueChange)="startDraft.set($event); snappedStart.set(null); startError.set(false)"
                   [format]="timeFormat()"
                   [fillMode]="'outline'"
                   [size]="'small'"
@@ -110,6 +113,11 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
                 @if (startError()) {
                   <div class="text-rose-600 text-xs">{{ 'timer.startInFuture' | t }}</div>
                 }
+                <app-interval-conflicts
+                  class="w-full text-left"
+                  [check]="startConflicts()"
+                  (snapStart)="startDraft.set(newDate($event)); snappedStart.set($event)"
+                />
                 <div class="flex gap-1">
                   <button type="button" (click)="editingStart.set(false)"
                     class="px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 active:scale-95 rounded transition">
@@ -117,7 +125,7 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
                   </button>
                   <button type="button" appWriteAction (click)="saveStart()"
                     class="px-2 py-1 text-xs bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded transition">
-                    {{ 'intervals.saveBtn' | t }}
+                    {{ (startConflicts().overlaps.length ? 'conflicts.saveAnyway' : 'intervals.saveBtn') | t }}
                   </button>
                 </div>
               </div>
@@ -207,7 +215,33 @@ export class CompactTimerComponent {
   readonly startDraft = signal<Date | null>(null);
   readonly startError = signal(false);
   /** The time picker edits hours and minutes on the day the timer started. */
-  private startBase = 0;
+  private readonly startBase = signal(0);
+  /** Exact start picked by closing a gap (keeps the seconds the picker drops). */
+  readonly snappedStart = signal<number | null>(null);
+
+  private readonly entries = toSignal(this.timeEntryService.entries$, { initialValue: [] });
+
+  /** Moving the start earlier may run into intervals already recorded. */
+  readonly startConflicts = computed(() => {
+    const start = this.draftStartMs();
+    if (!this.editingStart() || start === null) return NO_CONFLICTS;
+    return checkInterval(start, Date.now(), this.entries());
+  });
+
+  newDate(ts: number): Date {
+    return new Date(ts);
+  }
+
+  /** The picked time on the day the timer started, in whole minutes. */
+  private draftStartMs(): number | null {
+    const snapped = this.snappedStart();
+    if (snapped !== null) return snapped;
+    const draft = this.startDraft();
+    if (!draft) return null;
+    const start = new Date(this.startBase());
+    start.setHours(draft.getHours(), draft.getMinutes(), 0, 0);
+    return start.getTime();
+  }
 
   timerForm: FormGroup = this.fb.group({ title: [''] });
 
@@ -254,23 +288,21 @@ export class CompactTimerComponent {
   }
 
   openStartEdit(startTime: number): void {
-    this.startBase = startTime;
+    this.startBase.set(startTime);
+    this.snappedStart.set(null);
     this.startDraft.set(new Date(startTime));
     this.startError.set(false);
     this.editingStart.set(true);
   }
 
   saveStart(): void {
-    const draft = this.startDraft();
-    if (!draft) return;
-    // Same day the timer started; whole minutes, so 08:40 means 08:40:00.
-    const start = new Date(this.startBase);
-    start.setHours(draft.getHours(), draft.getMinutes(), 0, 0);
-    if (start.getTime() > Date.now()) {
+    const start = this.draftStartMs();
+    if (start === null) return;
+    if (start > Date.now()) {
       this.startError.set(true);
       return;
     }
-    if (this.timeEntryService.updateRunningEntry({ startTime: start.getTime() })) {
+    if (this.timeEntryService.updateRunningEntry({ startTime: start })) {
       this.editingStart.set(false);
     }
   }

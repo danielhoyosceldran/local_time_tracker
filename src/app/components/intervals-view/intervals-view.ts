@@ -13,6 +13,9 @@ import { ClockTimePipe } from '../../pipes/clock-time.pipe';
 import { TranslationService } from '../../i18n';
 import { EnterMotionDirective } from '../../shared/enter-motion.directive';
 import { WriteActionDirective } from '../../shared/write-action.directive';
+import { IntervalConflictsComponent } from '../../shared/interval-conflicts';
+import { NO_CONFLICTS, checkInterval, recordedIntervals } from '../../utils/interval-check';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 interface WeekGroup {
   weekKey: string;
@@ -29,7 +32,7 @@ interface WeekGroup {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-intervals-view',
   standalone: true,
-  imports: [CommonModule, FormsModule, KENDO_DATETIMEPICKER, TranslatePipe, ClockTimePipe, EnterMotionDirective, WriteActionDirective],
+  imports: [CommonModule, FormsModule, KENDO_DATETIMEPICKER, TranslatePipe, ClockTimePipe, EnterMotionDirective, WriteActionDirective, IntervalConflictsComponent],
   template: `
     <div class="h-full flex flex-col bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white overflow-hidden">
       <!-- Toolbar -->
@@ -158,6 +161,11 @@ interface WeekGroup {
                                         [fillMode]="'outline'"
                                       ></kendo-datetimepicker>
                                     </div>
+                                    <app-interval-conflicts
+                                      [check]="editConflicts()"
+                                      (snapStart)="editStart.set(newDate($event))"
+                                      (snapEnd)="editEnd.set(newDate($event))"
+                                    />
                                     <div class="flex justify-end gap-1">
                                       <button
                                         (click)="cancelEdit()"
@@ -169,7 +177,7 @@ interface WeekGroup {
                                         (click)="saveEdit(entry.id)"
                                         class="px-2 py-1 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded transition"
                                       >
-                                        {{ 'intervals.saveBtn' | t }}
+                                        {{ (editConflicts().overlaps.length ? 'conflicts.saveAnyway' : 'intervals.saveBtn') | t }}
                                       </button>
                                     </div>
                                   </div>
@@ -256,6 +264,27 @@ export class IntervalsViewComponent {
   formatDuration = formatDuration;
   formatHoursToTime = formatHoursToTime;
   readonly dateTimeFormat = computed(() => kendoDateTimeFormat(this.settings.timeFormat()));
+
+  private readonly allEntries = toSignal(this.timeEntryService.entries$, { initialValue: [] });
+  private readonly running = toSignal(this.timeEntryService.runningEntry$, { initialValue: null });
+
+  /** Overlaps and short gaps of the interval being edited with the rest. */
+  readonly editConflicts = computed(() => {
+    const id = this.editingEntry();
+    const start = this.editStart();
+    const end = this.editEnd();
+    if (!id || !start || !end) return NO_CONFLICTS;
+    return checkInterval(
+      start.getTime(),
+      end.getTime(),
+      recordedIntervals(this.allEntries(), this.running()),
+      { ignoreId: id },
+    );
+  });
+
+  newDate(ts: number): Date {
+    return new Date(ts);
+  }
 
   constructor() {
     // Default: expand current week

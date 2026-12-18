@@ -401,6 +401,14 @@ export const en = {
   'shortcuts.help': 'Show this list',
   'shortcuts.close': 'Close a dialog',
   'shortcuts.space': 'Space',
+  'conflicts.overlapTitle': 'Overlaps with:',
+  'conflicts.overlapMore': '…and {count} more',
+  'conflicts.overlapHint': 'That time would be counted twice.',
+  'conflicts.gapBefore': '{minutes} min gap after «{title}».',
+  'conflicts.gapAfter': '{minutes} min gap before «{title}».',
+  'conflicts.startAt': 'Start at {time}',
+  'conflicts.endAt': 'End at {time}',
+  'conflicts.saveAnyway': 'Save anyway',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Work (min)',

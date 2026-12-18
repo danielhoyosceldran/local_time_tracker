@@ -1,5 +1,6 @@
 // src/app/components/quick-interval-input/quick-interval-input.ts
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors } from '@angular/forms';
 import { KENDO_DATETIMEPICKER } from '@progress/kendo-angular-dateinputs';
@@ -10,12 +11,14 @@ import { v4 as uuidv4 } from 'uuid';
 import { TimeEntry } from '../../models/time-entry.model';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { WriteActionDirective } from '../../shared/write-action.directive';
+import { IntervalConflictsComponent } from '../../shared/interval-conflicts';
+import { NO_CONFLICTS, checkInterval, recordedIntervals } from '../../utils/interval-check';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-quick-interval-input',
   standalone: true,
-  imports: [ReactiveFormsModule, KENDO_DATETIMEPICKER, TranslatePipe, WriteActionDirective],
+  imports: [ReactiveFormsModule, KENDO_DATETIMEPICKER, TranslatePipe, WriteActionDirective, IntervalConflictsComponent],
   template: `
     <div class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white p-4 h-full flex flex-col overflow-y-auto">
       <div class="flex items-center justify-between mb-3">
@@ -65,6 +68,12 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
               {{ 'quickInterval.endAfterStart' | t }}
             </div>
           }
+
+          <app-interval-conflicts
+            [check]="conflicts()"
+            (snapStart)="setTime('startTime', $event)"
+            (snapEnd)="setTime('endTime', $event)"
+          />
         </div>
 
         <button appWriteAction
@@ -72,7 +81,7 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
           [disabled]="manualForm.invalid"
           class="w-full py-4 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.97] text-white font-bold rounded-2xl shadow-lg shadow-indigo-100 transition disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 mt-auto"
         >
-          {{ 'quickInterval.addBtn' | t }}
+          {{ (conflicts().overlaps.length ? 'conflicts.saveAnyway' : 'quickInterval.addBtn') | t }}
         </button>
       </form>
     </div>
@@ -85,16 +94,30 @@ export class QuickIntervalInputComponent {
 
   readonly dateTimeFormat = computed(() => kendoDateTimeFormat(this.settings.timeFormat()));
 
-  manualForm: FormGroup;
+  manualForm: FormGroup = this.fb.group({
+    title: [''],
+    startTime: [new Date(), Validators.required],
+    endTime: [new Date(), Validators.required],
+  }, { validators: this.timeRangeValidator });
 
-  constructor() {
-    const now = new Date();
+  private readonly formValue = toSignal(this.manualForm.valueChanges, { initialValue: this.manualForm.value });
+  private readonly entries = toSignal(this.timeEntryService.entries$, { initialValue: [] });
+  private readonly running = toSignal(this.timeEntryService.runningEntry$, { initialValue: null });
 
-    this.manualForm = this.fb.group({
-      title: [''],
-      startTime: [now, Validators.required],
-      endTime: [now, Validators.required],
-    }, { validators: this.timeRangeValidator });
+  /** Overlaps and short gaps with what is already recorded, as the user picks times. */
+  readonly conflicts = computed(() => {
+    const { startTime, endTime } = this.formValue();
+    if (!(startTime instanceof Date) || !(endTime instanceof Date)) return NO_CONFLICTS;
+    return checkInterval(
+      startTime.getTime(),
+      endTime.getTime(),
+      recordedIntervals(this.entries(), this.running()),
+    );
+  });
+
+  setTime(control: 'startTime' | 'endTime', ts: number): void {
+    this.manualForm.get(control)?.setValue(new Date(ts));
+    this.manualForm.markAsDirty();
   }
 
   private timeRangeValidator(group: AbstractControl): ValidationErrors | null {

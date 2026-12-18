@@ -403,6 +403,14 @@ export const es: Record<TranslationKey, string> = {
   'shortcuts.help': 'Mostrar esta lista',
   'shortcuts.close': 'Cerrar un diálogo',
   'shortcuts.space': 'Espacio',
+  'conflicts.overlapTitle': 'Se solapa con:',
+  'conflicts.overlapMore': '…y {count} más',
+  'conflicts.overlapHint': 'Ese tiempo se contaría dos veces.',
+  'conflicts.gapBefore': '{minutes} min de hueco tras «{title}».',
+  'conflicts.gapAfter': '{minutes} min de hueco antes de «{title}».',
+  'conflicts.startAt': 'Empezar a las {time}',
+  'conflicts.endAt': 'Terminar a las {time}',
+  'conflicts.saveAnyway': 'Guardar igualmente',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Trabajo (min)',

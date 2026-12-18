@@ -403,6 +403,14 @@ export const ca: Record<TranslationKey, string> = {
   'shortcuts.help': 'Mostra aquesta llista',
   'shortcuts.close': 'Tanca un diàleg',
   'shortcuts.space': 'Espai',
+  'conflicts.overlapTitle': 'Se solapa amb:',
+  'conflicts.overlapMore': '…i {count} més',
+  'conflicts.overlapHint': 'Aquest temps es comptaria dues vegades.',
+  'conflicts.gapBefore': '{minutes} min de buit després de «{title}».',
+  'conflicts.gapAfter': '{minutes} min de buit abans de «{title}».',
+  'conflicts.startAt': 'Comença a les {time}',
+  'conflicts.endAt': 'Acaba a les {time}',
+  'conflicts.saveAnyway': 'Desa igualment',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Treball (min)',
