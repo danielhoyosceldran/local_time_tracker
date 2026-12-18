@@ -227,6 +227,19 @@ html, body {
 button.tt-readonly, select.tt-readonly, input.tt-readonly { opacity: 0.45; }
 .tt-readonly:active { --tw-scale-x: 1; --tw-scale-y: 1; }
 
+/* Date/time fields (shared/datetime). The focus ring wraps the whole control
+   (text + trigger), not just the text box inside it. */
+.tt-field:has(input:focus-visible) { outline: 2px solid var(--tt-focus); outline-offset: 2px; }
+.tt-field input:focus-visible { outline: none; }
+.tt-field.tt-disabled { opacity: 0.45; cursor: not-allowed; }
+/* Popovers rendered in the top layer: placed by script, no UA box styles. */
+.tt-floating { position: fixed; inset: auto; margin: 0; overflow: visible; color: inherit; }
+/* A picker column: about seven rows tall, scrolls on its own. */
+.tt-time-col {
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: 13.5rem; overflow-y: auto; overscroll-behavior: contain;
+}
+
 /* Discrete scrollbars */
 * {
   scrollbar-width: thin;
@@ -336,6 +349,10 @@ html.dark .border-indigo-100,
 html.dark .border-indigo-200 { border-color: rgba(99, 102, 241, 0.4) !important; }
 html.dark .border-rose-200   { border-color: rgba(244, 63, 94, 0.4) !important; }
 html.dark .border-red-200    { border-color: rgba(239, 68, 68, 0.4) !important; }
+/* Input borders: a step stronger than card borders, so fields read as fields. */
+html.dark .border-slate-300  { border-color: #3a3a3a !important; }
+html.dark .hover\:border-slate-400:hover { border-color: #4a4a4a !important; }
+html.dark .border-rose-400   { border-color: rgba(251, 113, 133, 0.7) !important; }
 
 /* Dividers (w-px, h-px elements coloured via bg-*) */
 html.dark .bg-indigo-200     { background-color: rgba(99, 102, 241, 0.45) !important; }

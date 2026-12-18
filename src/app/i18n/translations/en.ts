@@ -552,6 +552,17 @@ export const en = {
   'lock.discardedBody': 'The edit lock changed hands (another device or tab) before these changes reached the cloud, so the cloud copy was kept. A backup of this device from {date} is available.',
   'lock.discardedDownload': 'Download backup',
   'lock.discardedDismiss': 'Dismiss',
+
+  // Date/time picker
+  'picker.chooseTime': 'Choose time',
+  'picker.hours': 'Hours',
+  'picker.minutes': 'Minutes',
+  'picker.period': 'AM or PM',
+  'picker.now': 'Now',
+  'picker.timeHint24': 'hh:mm',
+  'picker.timeHint12': 'h:mm am',
+  'picker.timeInvalid24': 'Use hh:mm, for example 9:30',
+  'picker.timeInvalid12': 'Use h:mm am/pm, for example 9:30 pm',
 };
 
 export type TranslationKey = keyof typeof en;

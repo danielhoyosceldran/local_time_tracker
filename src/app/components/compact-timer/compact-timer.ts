@@ -3,9 +3,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { CommonModule } from '@angular/common';
 import { TimeEntryService } from '../../services/time-entry';
 import { RunningTimeEntry } from '../../models/time-entry.model';
-import { formatDuration, kendoTimeFormat } from '../../utils/format';
-import { KENDO_TIMEPICKER } from '@progress/kendo-angular-dateinputs';
-import { SettingsService } from '../../services/settings.service';
+import { formatDuration } from '../../utils/format';
+import { TimeFieldComponent } from '../../shared/datetime/ui/time-field';
+import { clockTimeOf, fromHHmm, toHHmm } from '../../shared/datetime/core/clock-time';
 import { ClockTimePipe } from '../../pipes/clock-time.pipe';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { IntervalConflictsComponent } from '../../shared/interval-conflicts';
@@ -22,7 +22,7 @@ import { RollDigitsDirective } from '../../shared/roll-digits.directive';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-compact-timer',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, KENDO_TIMEPICKER, ClockTimePipe, IntervalConflictsComponent, TranslatePipe, CloudSyncIndicatorComponent, EnterMotionDirective, WriteActionDirective, RollDigitsDirective],
+  imports: [CommonModule, ReactiveFormsModule, TimeFieldComponent, ClockTimePipe, IntervalConflictsComponent, TranslatePipe, CloudSyncIndicatorComponent, EnterMotionDirective, WriteActionDirective, RollDigitsDirective],
   template: `
     <div
       class="backdrop-blur-xl rounded-2xl shadow-sm border p-4 h-full flex flex-col overflow-y-auto transition-colors duration-300"
@@ -104,22 +104,18 @@ import { RollDigitsDirective } from '../../shared/roll-digits.directive';
             />
             @if (editingStart()) {
               <div appEnter class="mt-2 flex flex-col items-center gap-2">
-                <kendo-timepicker
-                  class="!w-32"
+                <app-time-field
                   [value]="startDraft()"
                   (valueChange)="startDraft.set($event); snappedStart.set(null); startError.set(false)"
-                  [format]="timeFormat()"
-                  [fillMode]="'outline'"
-                  [size]="'small'"
-                  [attr.aria-label]="'timer.startedAtLabel' | t"
-                ></kendo-timepicker>
+                  [label]="'timer.startedAtLabel' | t"
+                />
                 @if (startError()) {
                   <div appEnter="reveal" class="text-rose-600 text-xs">{{ 'timer.startInFuture' | t }}</div>
                 }
                 <app-interval-conflicts
                   class="w-full text-left"
                   [check]="startConflicts()"
-                  (snapStart)="startDraft.set(newDate($event)); snappedStart.set($event)"
+                  (snapStart)="startDraft.set(timeOf($event)); snappedStart.set($event)"
                 />
                 <div class="flex gap-1">
                   <button type="button" (click)="editingStart.set(false)"
@@ -222,7 +218,6 @@ import { RollDigitsDirective } from '../../shared/roll-digits.directive';
 export class CompactTimerComponent {
   private timeEntryService = inject(TimeEntryService);
   private fb = inject(FormBuilder);
-  private settings = inject(SettingsService);
   private destroyRef = inject(DestroyRef);
 
   /**
@@ -234,11 +229,10 @@ export class CompactTimerComponent {
   readonly lastRecorded = signal<string | null>(null);
   private recordedTimer: ReturnType<typeof setTimeout> | undefined;
 
-  readonly timeFormat = computed(() => kendoTimeFormat(this.settings.timeFormat()));
-
   // Editing the running timer's start ("I started at 8:40 and forgot to press play").
   readonly editingStart = signal(false);
-  readonly startDraft = signal<Date | null>(null);
+  /** Picked start time, "HH:mm", on the day the timer started. */
+  readonly startDraft = signal<string | null>(null);
   readonly startError = signal(false);
   /** The time picker edits hours and minutes on the day the timer started. */
   private readonly startBase = signal(0);
@@ -254,18 +248,18 @@ export class CompactTimerComponent {
     return checkInterval(start, Date.now(), this.entries());
   });
 
-  newDate(ts: number): Date {
-    return new Date(ts);
+  timeOf(ts: number): string {
+    return toHHmm(clockTimeOf(new Date(ts)));
   }
 
   /** The picked time on the day the timer started, in whole minutes. */
   private draftStartMs(): number | null {
     const snapped = this.snappedStart();
     if (snapped !== null) return snapped;
-    const draft = this.startDraft();
+    const draft = fromHHmm(this.startDraft());
     if (!draft) return null;
     const start = new Date(this.startBase());
-    start.setHours(draft.getHours(), draft.getMinutes(), 0, 0);
+    start.setHours(draft.h, draft.m, 0, 0);
     return start.getTime();
   }
 
@@ -321,7 +315,7 @@ export class CompactTimerComponent {
   openStartEdit(startTime: number): void {
     this.startBase.set(startTime);
     this.snappedStart.set(null);
-    this.startDraft.set(new Date(startTime));
+    this.startDraft.set(this.timeOf(startTime));
     this.startError.set(false);
     this.editingStart.set(true);
   }

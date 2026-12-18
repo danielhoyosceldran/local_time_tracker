@@ -1,30 +1,18 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, ViewChild } from '@angular/core';
-import { KENDO_TIMEPICKER, TimePickerComponent } from '@progress/kendo-angular-dateinputs';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { TimeFieldComponent } from '../../../shared/datetime/ui/time-field';
 import { SettingsDraftService } from '../../../services/settings-draft.service';
-import { kendoTimeFormat } from '../../../utils/format';
 import { SettingsSectionComponent } from '../shared/section';
 import { SettingRowComponent } from '../shared/setting-row';
 import { ToggleComponent } from '../shared/toggle';
 import { NumberInputComponent } from '../shared/number-input';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 
-function timeStringToDate(time: string): Date {
-  const [h, m] = time.split(':').map(Number);
-  const d = new Date();
-  d.setHours(h, m, 0, 0);
-  return d;
-}
-
-function dateToTimeString(d: Date): string {
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-lunch-section',
   standalone: true,
   imports: [
-    KENDO_TIMEPICKER,
+    TimeFieldComponent,
     SettingsSectionComponent,
     SettingRowComponent,
     ToggleComponent,
@@ -46,15 +34,12 @@ function dateToTimeString(d: Date): string {
       </div>
 
       <app-setting-row [label]="'lunch.hourLabel' | t" [hint]="'lunch.hourHint' | t">
-        <kendo-timepicker
-          #tp
-          [value]="hourDate()"
-          (valueChange)="onHourChange($event)"
-          [format]="timeFormat()"
-          [steps]="{ hour: 1, minute: 15 }"
-          [fillMode]="'outline'"
-          [size]="'small'"
-        ></kendo-timepicker>
+        <app-time-field
+          [value]="draft.lunchHour()"
+          (valueChange)="draft.lunchHour.set($event)"
+          [format]="draft.timeFormat()"
+          [step]="15"
+        />
       </app-setting-row>
 
       <app-setting-row [label]="'lunch.durationLabel' | t">
@@ -75,24 +60,6 @@ function dateToTimeString(d: Date): string {
     </app-settings-section>
   `,
 })
-export class LunchSectionComponent implements AfterViewInit {
-  @ViewChild('tp') tp!: TimePickerComponent;
+export class LunchSectionComponent {
   draft = inject(SettingsDraftService);
-  private cdr = inject(ChangeDetectorRef);
-
-  readonly timeFormat = computed(() => kendoTimeFormat(this.draft.timeFormat()));
-
-  hourDate(): Date { return timeStringToDate(this.draft.lunchHour()); }
-
-  onHourChange(d: Date | null): void {
-    if (d) this.draft.lunchHour.set(dateToTimeString(d));
-  }
-
-  ngAfterViewInit(): void {
-    if (this.tp) {
-      this.tp.toggle(true);
-      this.cdr.detectChanges();
-      setTimeout(() => { this.tp.toggle(false); this.cdr.detectChanges(); }, 0);
-    }
-  }
 }

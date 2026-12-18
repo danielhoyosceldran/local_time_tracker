@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { KENDO_TIMEPICKER } from '@progress/kendo-angular-dateinputs';
-import { kendoTimeFormat } from '../../../utils/format';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { TimeFieldComponent } from '../../../shared/datetime/ui/time-field';
 import { NotificationService } from '../../../services/notification.service';
 import { CommonModule } from '@angular/common';
 import { DayOfWeek, TimeFormat } from '../../../services/settings.service';
@@ -25,7 +24,7 @@ import { TranslationService } from '../../../i18n';
     SegmentedComponent,
     ToggleComponent,
     TranslatePipe,
-    KENDO_TIMEPICKER,
+    TimeFieldComponent,
   ],
   template: `
     <app-settings-section [title]="'workday.title' | t" iconBg="bg-slate-900 text-white">
@@ -104,15 +103,12 @@ import { TranslationService } from '../../../i18n';
 
       @if (draft.clockInEnabled()) {
         <app-setting-row [label]="'workday.clockInTime' | t">
-          <kendo-timepicker
-            class="!w-28"
-            [value]="clockInDate()"
-            (valueChange)="onClockInTime($event)"
-            [format]="timeFormat()"
-            [steps]="{ hour: 1, minute: 5 }"
-            [fillMode]="'outline'"
-            [size]="'small'"
-          ></kendo-timepicker>
+          <app-time-field
+            [value]="draft.clockInTime()"
+            (valueChange)="draft.clockInTime.set($event)"
+            [format]="draft.timeFormat()"
+            [step]="5"
+          />
         </app-setting-row>
       }
 
@@ -135,22 +131,9 @@ export class WorkdaySectionComponent {
   draft = inject(SettingsDraftService);
   private translation = inject(TranslationService);
   private notifications = inject(NotificationService);
-
-  readonly timeFormat = computed(() => kendoTimeFormat(this.draft.timeFormat()));
   /** The browser refused notifications: alerts will only play their sound. */
   readonly notificationsBlocked = signal(false);
 
-  clockInDate(): Date {
-    const [h, m] = this.draft.clockInTime().split(':').map(Number);
-    const d = new Date();
-    d.setHours(h, m, 0, 0);
-    return d;
-  }
-
-  onClockInTime(d: Date | null): void {
-    if (!d) return;
-    this.draft.clockInTime.set(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
-  }
 
   /** Turning an alert on is the moment to ask for permission (it needs a click). */
   async setClockIn(on: boolean): Promise<void> {

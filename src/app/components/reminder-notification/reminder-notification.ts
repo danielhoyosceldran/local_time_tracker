@@ -1,30 +1,17 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { KENDO_TIMEPICKER, TimePickerComponent } from '@progress/kendo-angular-dateinputs';
+import { TimeFieldComponent } from '../../shared/datetime/ui/time-field';
 import { ReminderService } from '../../services/reminder.service';
-import { SettingsService } from '../../services/settings.service';
-import { kendoTimeFormat } from '../../utils/format';
 import { SOUNDS, SoundId } from '../../shared/sounds';
 import { SoundPickerService } from '../../shared/sound-picker.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { TranslationService } from '../../i18n';
 
-function timeStringToDate(time: string): Date {
-  const [h, m] = time.split(':').map(Number);
-  const d = new Date();
-  d.setHours(h, m, 0, 0);
-  return d;
-}
-
-function dateToTimeString(d: Date): string {
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-reminder-notification',
   standalone: true,
-  imports: [FormsModule, KENDO_TIMEPICKER, TranslatePipe],
+  imports: [FormsModule, TimeFieldComponent, TranslatePipe],
   styles: [`
     .switch { position: relative; display: inline-block; width: 36px; height: 20px; }
     .switch input { opacity: 0; width: 0; height: 0; }
@@ -59,15 +46,11 @@ function dateToTimeString(d: Date): string {
 
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">{{ 'reminder.time' | t }}</label>
-          <kendo-timepicker
-            #timePicker
-            [value]="timeDate()"
-            (valueChange)="setTime($event)"
-            [format]="timeFormat()"
-            [steps]="{ hour: 1, minute: 1 }"
-            [fillMode]="'outline'"
-            [size]="'small'"
-          ></kendo-timepicker>
+          <app-time-field
+            [value]="svc.time()"
+            (valueChange)="svc.setTime($event)"
+            [label]="'reminder.time' | t"
+          />
         </div>
 
         <div>
@@ -101,17 +84,12 @@ function dateToTimeString(d: Date): string {
     </div>
   `,
 })
-export class ReminderNotificationComponent implements AfterViewInit {
-  @ViewChild('timePicker') timePicker!: TimePickerComponent;
+export class ReminderNotificationComponent {
   svc = inject(ReminderService);
   private cdr = inject(ChangeDetectorRef);
   private soundPicker = inject(SoundPickerService);
   private translation = inject(TranslationService);
-  private settings = inject(SettingsService);
 
-  readonly timeFormat = computed(() => kendoTimeFormat(this.settings.timeFormat()));
-
-  timeDate(): Date { return timeStringToDate(this.svc.time()); }
   soundLabel(): string { return SOUNDS.find(s => s.id === this.svc.sound())?.label ?? ''; }
 
   openSoundPicker(): void {
@@ -129,23 +107,8 @@ export class ReminderNotificationComponent implements AfterViewInit {
     this.cdr.detectChanges();
   }
 
-  setTime(d: Date | null): void {
-    if (d) this.svc.setTime(dateToTimeString(d));
-  }
-
   previewSound(id: SoundId): void {
     // kept for compatibility if the sound-picker preview button is used
     void id;
-  }
-
-  ngAfterViewInit(): void {
-    if (this.timePicker) {
-      this.timePicker.toggle(true);
-      this.cdr.detectChanges();
-      setTimeout(() => {
-        this.timePicker.toggle(false);
-        this.cdr.detectChanges();
-      }, 0);
-    }
   }
 }

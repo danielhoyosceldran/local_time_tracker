@@ -554,4 +554,15 @@ export const ca: Record<TranslationKey, string> = {
   'lock.discardedBody': 'El control d\'edició va canviar de mans (un altre dispositiu o pestanya) abans que aquests canvis arribessin al núvol, així que s\'ha conservat la còpia del núvol. Tens una còpia de seguretat d\'aquest dispositiu del {date}.',
   'lock.discardedDownload': 'Descarregar còpia',
   'lock.discardedDismiss': 'Tancar',
+
+  // Date/time picker
+  'picker.chooseTime': 'Tria l\'hora',
+  'picker.hours': 'Hores',
+  'picker.minutes': 'Minuts',
+  'picker.period': 'AM o PM',
+  'picker.now': 'Ara',
+  'picker.timeHint24': 'hh:mm',
+  'picker.timeHint12': 'h:mm am',
+  'picker.timeInvalid24': 'Fes servir hh:mm, per exemple 9:30',
+  'picker.timeInvalid12': 'Fes servir h:mm am/pm, per exemple 9:30 pm',
 };

@@ -554,4 +554,15 @@ export const es: Record<TranslationKey, string> = {
   'lock.discardedBody': 'El control de edición cambió de manos (otro dispositivo o pestaña) antes de que estos cambios llegaran a la nube, así que se conservó la copia de la nube. Tienes una copia de seguridad de este dispositivo del {date}.',
   'lock.discardedDownload': 'Descargar copia',
   'lock.discardedDismiss': 'Cerrar',
+
+  // Date/time picker
+  'picker.chooseTime': 'Elegir hora',
+  'picker.hours': 'Horas',
+  'picker.minutes': 'Minutos',
+  'picker.period': 'AM o PM',
+  'picker.now': 'Ahora',
+  'picker.timeHint24': 'hh:mm',
+  'picker.timeHint12': 'h:mm am',
+  'picker.timeInvalid24': 'Usa hh:mm, por ejemplo 9:30',
+  'picker.timeInvalid12': 'Usa h:mm am/pm, por ejemplo 9:30 pm',
 };
