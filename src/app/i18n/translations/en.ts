@@ -415,6 +415,10 @@ export const en = {
   'workday.notificationsBlocked': 'The browser is blocking notifications for this site: you will only hear the sound. Allow them in the site settings.',
   'alerts.clockInTitle': 'Haven\'t clocked in yet',
   'alerts.clockInBody': 'It\'s a workday and nothing has been tracked today. Start the timer?',
+  'workday.goalNotify': 'Notify when the workday is done',
+  'workday.goalNotifyHint': 'A notification when the running timer reaches today\'s expected hours (less on partial absences)',
+  'alerts.goalTitle': 'Workday done',
+  'alerts.goalBody': "You've worked the {hours} expected today. The timer is still running.",
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Work (min)',

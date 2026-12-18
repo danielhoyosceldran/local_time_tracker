@@ -116,6 +116,13 @@ import { TranslationService } from '../../../i18n';
         </app-setting-row>
       }
 
+      <app-setting-row [label]="'workday.goalNotify' | t" [hint]="'workday.goalNotifyHint' | t">
+        <app-toggle
+          [checked]="draft.goalNotify()"
+          (changed)="setGoalNotify($event)"
+        />
+      </app-setting-row>
+
       @if (notificationsBlocked()) {
         <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
           {{ 'workday.notificationsBlocked' | t }}
@@ -148,6 +155,11 @@ export class WorkdaySectionComponent {
   /** Turning an alert on is the moment to ask for permission (it needs a click). */
   async setClockIn(on: boolean): Promise<void> {
     this.draft.clockInEnabled.set(on);
+    if (on) this.notificationsBlocked.set(!(await this.notifications.requestPermission()));
+  }
+
+  async setGoalNotify(on: boolean): Promise<void> {
+    this.draft.goalNotify.set(on);
     if (on) this.notificationsBlocked.set(!(await this.notifications.requestPermission()));
   }
 

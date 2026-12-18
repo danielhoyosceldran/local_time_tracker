@@ -1,4 +1,4 @@
-import { CLOCK_IN_WINDOW_MS, shouldRemindClockIn } from './work-alerts.service';
+import { CLOCK_IN_WINDOW_MS, shouldNotifyGoal, shouldRemindClockIn } from './work-alerts.service';
 
 describe('shouldRemindClockIn', () => {
   const at = (h: number, m = 0) => new Date(2026, 11, 14, h, m);
@@ -25,5 +25,23 @@ describe('shouldRemindClockIn', () => {
 
   it('ignores a malformed time', () => {
     expect(shouldRemindClockIn({ ...base, now: at(10), time: '9:15' })).toBeFalse();
+  });
+});
+
+describe('shouldNotifyGoal', () => {
+  const h = 3600_000;
+
+  it('notifies once the running timer reaches the hours expected today', () => {
+    expect(shouldNotifyGoal({ expectedHours: 8, workedMs: 8 * h, running: true })).toBeTrue();
+    expect(shouldNotifyGoal({ expectedHours: 8, workedMs: 8 * h - 1, running: true })).toBeFalse();
+  });
+
+  it('only while tracking, and never on a day without expected hours', () => {
+    expect(shouldNotifyGoal({ expectedHours: 8, workedMs: 9 * h, running: false })).toBeFalse();
+    expect(shouldNotifyGoal({ expectedHours: 0, workedMs: 2 * h, running: true })).toBeFalse();
+  });
+
+  it('uses the reduced goal of a partial absence', () => {
+    expect(shouldNotifyGoal({ expectedHours: 4.5, workedMs: 4.5 * h, running: true })).toBeTrue();
   });
 });

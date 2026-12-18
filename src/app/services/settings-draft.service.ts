@@ -39,6 +39,7 @@ export class SettingsDraftService {
   readonly truncateWorkedAtToday = signal<boolean>(true);
   readonly clockInEnabled = signal(false);
   readonly clockInTime = signal('09:15');
+  readonly goalNotify = signal(false);
 
   // Auto-round
   readonly marginEnabled = signal(false);
@@ -71,6 +72,7 @@ export class SettingsDraftService {
     this.truncateWorkedAtToday.set(this.settings.truncateWorkedAtToday());
     this.clockInEnabled.set(this.workAlerts.clockInEnabled());
     this.clockInTime.set(this.workAlerts.clockInTime());
+    this.goalNotify.set(this.workAlerts.goalNotify());
 
     this.marginEnabled.set(await firstValueFrom(this.timeEntry.marginEnabled$.pipe(take(1))));
     this.marginMinutes.set(await firstValueFrom(this.timeEntry.marginMinutes$.pipe(take(1))));
@@ -103,6 +105,7 @@ export class SettingsDraftService {
     this.settings.setTruncateWorkedAtToday(this.truncateWorkedAtToday());
     this.workAlerts.setClockInEnabled(this.clockInEnabled());
     this.workAlerts.setClockInTime(this.clockInTime());
+    this.workAlerts.setGoalNotify(this.goalNotify());
 
     this.timeEntry.setMarginEnabled(this.marginEnabled());
     this.timeEntry.setMarginMinutes(this.marginMinutes());

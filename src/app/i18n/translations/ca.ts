@@ -417,6 +417,10 @@ export const ca: Record<TranslationKey, string> = {
   'workday.notificationsBlocked': 'El navegador bloqueja les notificacions d\'aquest lloc: només sentiràs el so. Permet-les a la configuració del lloc.',
   'alerts.clockInTitle': 'Encara no has fitxat',
   'alerts.clockInBody': 'Avui és laborable i no hi ha res registrat. Engegues el temporitzador?',
+  'workday.goalNotify': 'Avisa en completar la jornada',
+  'workday.goalNotifyHint': 'Una notificació quan el temporitzador arriba a les hores esperades d\'avui (menys si hi ha una absència parcial)',
+  'alerts.goalTitle': 'Jornada completada',
+  'alerts.goalBody': 'Ja has fet les {hours} previstes d\'avui. El temporitzador continua en marxa.',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Treball (min)',

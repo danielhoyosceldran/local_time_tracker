@@ -8,6 +8,7 @@ import { playSound } from '../shared/sounds';
 
 export const CLOCK_IN_ENABLED_KEY = 'tt.clockInReminderEnabled';
 export const CLOCK_IN_TIME_KEY = 'tt.clockInReminderTime';
+export const GOAL_NOTIFY_KEY = 'tt.goalReachedNotify';
 /**
  * Which alerts already fired today, so a reload or a second tab doesn't repeat
  * them. Runtime state of this browser: not a setting, never in a backup.
@@ -19,7 +20,7 @@ const DEFAULT_CLOCK_IN_TIME = '09:15';
 export const CLOCK_IN_WINDOW_MS = 2 * 3600_000;
 const TICK_MS = 15_000;
 
-type AlertId = 'clockIn';
+type AlertId = 'clockIn' | 'goal';
 
 /** Today's state, as the clock-in decision needs it. */
 export interface ClockInState {
@@ -49,13 +50,31 @@ export function shouldRemindClockIn(s: ClockInState): boolean {
   return now >= at && now < at + CLOCK_IN_WINDOW_MS;
 }
 
+/**
+ * True when the running timer has just taken today's worked time to the hours
+ * expected today. Only while tracking: a manual interval that crosses the
+ * goal is already known to whoever typed it.
+ */
+export function shouldNotifyGoal(s: { expectedHours: number; workedMs: number; running: boolean }): boolean {
+  return s.running && s.expectedHours > 0 && s.workedMs >= s.expectedHours * 3600_000;
+}
+
+/** 8 → "8 h", 4.5 → "4 h 30 min" (an amount of time, never a clock time). */
+function hoursLabel(hours: number): string {
+  const totalMin = Math.round(hours * 60);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
 function localDay(d: Date | number): string {
   return new Date(d).toLocaleDateString('en-CA');
 }
 
 /**
  * Work-day notifications that depend on what has been tracked: a reminder to
- * clock in on a workday where nothing was started by a chosen time.
+ * clock in on a workday where nothing was started by a chosen time, and a
+ * notice when the running timer completes the hours expected today.
  * Each fires at most once a day per browser.
  */
 @Injectable({ providedIn: 'root' })
@@ -68,6 +87,7 @@ export class WorkAlertsService {
 
   readonly clockInEnabled = signal(false);
   readonly clockInTime = signal(DEFAULT_CLOCK_IN_TIME);
+  readonly goalNotify = signal(false);
 
   constructor() {
     this.reloadFromStorage();
@@ -78,6 +98,7 @@ export class WorkAlertsService {
     this.clockInEnabled.set(localStorage.getItem(CLOCK_IN_ENABLED_KEY) === 'true');
     const time = localStorage.getItem(CLOCK_IN_TIME_KEY);
     this.clockInTime.set(time && /^\d{2}:\d{2}$/.test(time) ? time : DEFAULT_CLOCK_IN_TIME);
+    this.goalNotify.set(localStorage.getItem(GOAL_NOTIFY_KEY) === 'true');
   }
 
   setClockInEnabled(value: boolean): void {
@@ -89,6 +110,11 @@ export class WorkAlertsService {
     if (!/^\d{2}:\d{2}$/.test(time)) return;
     this.clockInTime.set(time);
     localStorage.setItem(CLOCK_IN_TIME_KEY, time);
+  }
+
+  setGoalNotify(value: boolean): void {
+    this.goalNotify.set(value);
+    localStorage.setItem(GOAL_NOTIFY_KEY, String(value));
   }
 
   private tick(): void {
@@ -107,6 +133,19 @@ export class WorkAlertsService {
         trackedToday,
       })) {
         this.fire('clockIn', now, this.translation.t('alerts.clockInTitle'), this.translation.t('alerts.clockInBody'));
+      }
+    }
+    if (this.goalNotify() && !this.firedToday('goal', now)) {
+      const today = localDay(now);
+      const { entries, running } = this.entries.snapshot();
+      // Same rule as today's summary: an interval counts on the day it started.
+      const workedMs =
+        entries.filter(e => localDay(e.startTime) === today).reduce((sum, e) => sum + e.duration, 0) +
+        (running && localDay(running.startTime) === today ? Math.max(0, now.getTime() - running.startTime) : 0);
+      const expectedHours = this.expected.forDate(now);
+      if (shouldNotifyGoal({ expectedHours, workedMs, running: !!running })) {
+        this.fire('goal', now, this.translation.t('alerts.goalTitle'),
+          this.translation.t('alerts.goalBody', { hours: hoursLabel(expectedHours) }));
       }
     }
   }
