@@ -85,9 +85,9 @@ import { KeyboardShortcutsComponent } from '../../components/keyboard-shortcuts/
           <div class="tile min-h-[320px] sm:h-[28rem] xl:min-h-0 xl:h-full xl:row-span-4 xl:col-start-1 xl:row-start-2"
                [class.tile--active]="viewState.mobileView() === 'calendar' || viewState.mobileView() === 'intervals'">
             @if (viewState.activeTab() === 'calendar') {
-              <app-compact-holiday-calendar />
+              <app-compact-holiday-calendar appEnter class="block h-full" />
             } @else {
-              <app-intervals-view />
+              <app-intervals-view appEnter class="block h-full" />
             }
           </div>
 
