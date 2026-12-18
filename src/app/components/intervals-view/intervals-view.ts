@@ -132,7 +132,7 @@ interface WeekGroup {
                             @for (entry of day.entries; track entry.id) {
                               <div animate.leave="tt-leave" class="px-3 py-2 border-b border-slate-50 last:border-b-0 hover:bg-slate-50">
                                 @if (editingEntry() === entry.id) {
-                                  <div class="space-y-2">
+                                  <div appEnter="fade" class="space-y-2">
                                     <input
                                       type="text"
                                       [ngModel]="editTitle()"
@@ -184,7 +184,7 @@ interface WeekGroup {
                                     </div>
                                   </div>
                                 } @else {
-                                  <div class="flex items-start justify-between gap-2">
+                                  <div appEnter="fade" class="flex items-start justify-between gap-2">
                                     <div class="flex-1 min-w-0">
                                       <div class="text-xs font-semibold text-slate-900 truncate">
                                         {{ entry.title || ('intervals.noTitle' | t) }}
