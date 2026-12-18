@@ -468,6 +468,10 @@ export class TimeEntryService implements OnDestroy {
     })
   );
 
+  isLunchBreakActive(): boolean {
+    return this._lunchBreakActive$$.getValue();
+  }
+
   startLunchBreak(): void {
     if (!this.access.guard()) return;
     const running = this._runningEntry$$.getValue();

@@ -394,6 +394,15 @@ export const es: Record<TranslationKey, string> = {
   'timer.editStart': 'Cambiar la hora de inicio',
   'timer.startedAtLabel': 'Hora de inicio',
   'timer.startInFuture': 'El inicio no puede estar en el futuro.',
+  'dashboard.switchToInterval': 'Cambiar a Añadir intervalo',
+  'dashboard.switchToTimer': 'Cambiar al temporizador',
+  'shortcuts.title': 'Atajos de teclado',
+  'shortcuts.toggleTimer': 'Iniciar o parar el temporizador',
+  'shortcuts.newInterval': 'Añadir un intervalo',
+  'shortcuts.settings': 'Abrir ajustes',
+  'shortcuts.help': 'Mostrar esta lista',
+  'shortcuts.close': 'Cerrar un diálogo',
+  'shortcuts.space': 'Espacio',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Trabajo (min)',

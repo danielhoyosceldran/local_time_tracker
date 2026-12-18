@@ -3,6 +3,9 @@ import type { TranslationKey } from '../i18n';
 
 export type LeftPanelTab = 'calendar' | 'intervals';
 
+/** What the timer tile shows: the live timer or the form to add an interval. */
+export type TimerPanel = 'timer' | 'interval';
+
 /** Paneles seleccionables en la navegación móvil (uno a pantalla completa). */
 export type MobileView =
   | 'timer'
@@ -34,6 +37,11 @@ export class ViewStateService {
 
   /** Panel visible a pantalla completa en móvil. */
   readonly mobileView = signal<MobileView>('timer');
+
+  readonly timerPanel = signal<TimerPanel>('timer');
+  readonly settingsOpen = signal(false);
+  /** Keyboard shortcut cheat sheet (opened with "?"). */
+  readonly shortcutsOpen = signal(false);
 
   setTab(tab: LeftPanelTab): void {
     this.activeTab.set(tab);

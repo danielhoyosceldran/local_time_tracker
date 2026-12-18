@@ -394,6 +394,15 @@ export const ca: Record<TranslationKey, string> = {
   'timer.editStart': 'Canvia l\'hora d\'inici',
   'timer.startedAtLabel': 'Hora d\'inici',
   'timer.startInFuture': 'L\'inici no pot ser en el futur.',
+  'dashboard.switchToInterval': 'Canvia a Afegeix interval',
+  'dashboard.switchToTimer': 'Canvia al temporitzador',
+  'shortcuts.title': 'Dreceres de teclat',
+  'shortcuts.toggleTimer': 'Inicia o atura el temporitzador',
+  'shortcuts.newInterval': 'Afegeix un interval',
+  'shortcuts.settings': 'Obre la configuració',
+  'shortcuts.help': 'Mostra aquesta llista',
+  'shortcuts.close': 'Tanca un diàleg',
+  'shortcuts.space': 'Espai',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Treball (min)',

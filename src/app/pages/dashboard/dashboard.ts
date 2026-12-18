@@ -1,5 +1,5 @@
 // src/app/pages/dashboard/dashboard.ts
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { CompactTimerComponent } from '../../components/compact-timer/compact-timer';
 import { QuickIntervalInputComponent } from '../../components/quick-interval-input/quick-interval-input';
@@ -14,6 +14,8 @@ import { IntervalsViewComponent } from '../../components/intervals-view/interval
 import { CompanyTenureComponent } from '../../components/company-tenure/company-tenure';
 import { ViewStateService } from '../../services/view-state.service';
 import { EnterMotionDirective } from '../../shared/enter-motion.directive';
+import { TranslatePipe } from '../../i18n/translate.pipe';
+import { KeyboardShortcutsComponent } from '../../components/keyboard-shortcuts/keyboard-shortcuts';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +34,8 @@ import { EnterMotionDirective } from '../../shared/enter-motion.directive';
     IntervalsViewComponent,
     CompanyTenureComponent,
     EnterMotionDirective,
+    TranslatePipe,
+    KeyboardShortcutsComponent,
   ],
   template: `
     <div class="min-h-screen xl:h-screen bg-slate-100 xl:overflow-hidden p-4">
@@ -47,9 +51,10 @@ import { EnterMotionDirective } from '../../shared/enter-motion.directive';
           <div class="tile min-h-[280px] xl:min-h-0 xl:h-full xl:row-span-2 xl:col-start-2 xl:row-start-2 relative"
                [class.tile--active]="viewState.mobileView() === 'timer'">
             <button
-              (click)="showTimer.set(!showTimer())"
+              (click)="toggleTimerPanel()"
               class="absolute top-2 right-2 z-10 p-2.5 sm:p-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 transition-colors"
-              [title]="showTimer() ? 'Switch to Add Interval' : 'Switch to Timer'"
+              [title]="(showTimer() ? 'dashboard.switchToInterval' : 'dashboard.switchToTimer') | t"
+              [attr.aria-label]="(showTimer() ? 'dashboard.switchToInterval' : 'dashboard.switchToTimer') | t"
             >
               @if (showTimer()) {
                 <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -121,6 +126,7 @@ import { EnterMotionDirective } from '../../shared/enter-motion.directive';
         </div>
       </div>
     </div>
+    <app-keyboard-shortcuts />
   `,
   styles: [`
     /* Móvil: solo el panel activo, a pantalla completa. Escritorio intacto. */
@@ -138,6 +144,10 @@ import { EnterMotionDirective } from '../../shared/enter-motion.directive';
   `]
 })
 export class DashboardComponent {
-  showTimer = signal(true);
   viewState = inject(ViewStateService);
+  showTimer = computed(() => this.viewState.timerPanel() === 'timer');
+
+  toggleTimerPanel(): void {
+    this.viewState.timerPanel.update(p => (p === 'timer' ? 'interval' : 'timer'));
+  }
 }

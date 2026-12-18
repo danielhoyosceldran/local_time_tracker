@@ -57,6 +57,18 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
           </svg>
         </button>
 
+        <!-- Keyboard shortcuts (desktop: there is no keyboard on a phone) -->
+        <button [attr.aria-label]="'shortcuts.title' | t"
+          (click)="viewState.shortcutsOpen.set(true)"
+          class="nav-label flex items-center p-2 -m-2 text-slate-500 hover:text-slate-800 transition-colors"
+          [attr.title]="('shortcuts.title' | t) + ' (?)'"
+        >
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="20" height="12" rx="2"/>
+            <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>
+          </svg>
+        </button>
+
         <div class="ml-auto flex items-center gap-3">
 
         <a
@@ -132,7 +144,7 @@ export class DashboardNavComponent implements OnInit {
   svc = inject(ReleaseNotesService);
   viewState = inject(ViewStateService);
   panelOpen = signal(false);
-  settingsOpen = signal(false);
+  settingsOpen = this.viewState.settingsOpen;
   mobileMenuOpen = signal(false);
   modalOpen = signal(false);
   modalReleases = signal<ReleaseNote[]>([]);

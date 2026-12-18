@@ -392,6 +392,15 @@ export const en = {
   'timer.editStart': 'Change when it started',
   'timer.startedAtLabel': 'Start time',
   'timer.startInFuture': 'The start can\'t be in the future.',
+  'dashboard.switchToInterval': 'Switch to Add Interval',
+  'dashboard.switchToTimer': 'Switch to Timer',
+  'shortcuts.title': 'Keyboard shortcuts',
+  'shortcuts.toggleTimer': 'Start or stop the timer',
+  'shortcuts.newInterval': 'Add an interval',
+  'shortcuts.settings': 'Open settings',
+  'shortcuts.help': 'Show this list',
+  'shortcuts.close': 'Close a dialog',
+  'shortcuts.space': 'Space',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Work (min)',
