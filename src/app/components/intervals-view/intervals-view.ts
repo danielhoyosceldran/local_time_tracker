@@ -73,7 +73,9 @@ interface WeekGroup {
             </div>
           } @else {
             @for (week of weeks; track week.weekKey) {
-              <div>
+              <!-- Deleting fades the row out (tt-leave) on whichever node goes:
+                   the entry, its day card when it was the last, or the week. -->
+              <div animate.leave="tt-leave">
                 <!-- Week title -->
                 <div class="flex items-end justify-between gap-2 px-1 pb-1.5 mb-1.5 border-b-2 border-emerald-200">
                   <div class="min-w-0">
@@ -100,7 +102,7 @@ interface WeekGroup {
 
                 <div class="space-y-2">
                   @for (day of week.days; track day.date) {
-                    <div class="bg-white rounded-md border border-slate-200 overflow-hidden">
+                    <div animate.leave="tt-leave" class="bg-white rounded-md border border-slate-200 overflow-hidden">
                         <button
                           (click)="toggleDay(day.date)"
                           class="w-full px-3 py-2 flex items-center justify-between hover:bg-slate-50 transition gap-2"
@@ -128,7 +130,7 @@ interface WeekGroup {
                         @if (expandedDays().has(day.date)) {
                           <div appEnter="reveal" class="border-t border-slate-100">
                             @for (entry of day.entries; track entry.id) {
-                              <div class="px-3 py-2 border-b border-slate-50 last:border-b-0 hover:bg-slate-50">
+                              <div animate.leave="tt-leave" class="px-3 py-2 border-b border-slate-50 last:border-b-0 hover:bg-slate-50">
                                 @if (editingEntry() === entry.id) {
                                   <div class="space-y-2">
                                     <input
