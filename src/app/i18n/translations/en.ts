@@ -387,6 +387,11 @@ export const en = {
   'timer.lunchBtn': 'Lunch',
   'timer.resumeFromLunch': 'Resume',
   'timer.startedOn': 'Started on {device} · {browser}',
+  'timer.renameRunning': 'Rename the running task',
+  'timer.startedAt': 'Since {time}',
+  'timer.editStart': 'Change when it started',
+  'timer.startedAtLabel': 'Start time',
+  'timer.startInFuture': 'The start can\'t be in the future.',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Work (min)',

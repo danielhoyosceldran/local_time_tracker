@@ -98,3 +98,43 @@ describe('backup parsing', () => {
     expect(normalizeTimeEntry({ ...ok, startedBy: ['d1'] })?.startedBy).toBeUndefined();
   });
 });
+
+describe('TimeEntryService.updateRunningEntry', () => {
+  let service: TimeEntryService;
+
+  beforeEach(() => {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(RUNNING_KEY);
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(TimeEntryService);
+  });
+
+  afterEach(() => {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(RUNNING_KEY);
+  });
+
+  it('does nothing when no timer is running', () => {
+    expect(service.updateRunningEntry({ title: 'x' })).toBeFalse();
+  });
+
+  it('renames the running timer, trimming and clearing empty titles', () => {
+    service.startTracking('old', null);
+    expect(service.updateRunningEntry({ title: '  new  ' })).toBeTrue();
+    expect(service.snapshot().running?.title).toBe('new');
+    expect(service.updateRunningEntry({ title: '   ' })).toBeTrue();
+    expect(service.snapshot().running?.title).toBeNull();
+    expect(JSON.parse(localStorage.getItem(RUNNING_KEY)!).title).toBeNull();
+  });
+
+  it('moves the start into the past but never into the future', () => {
+    service.startTracking('task', null);
+    const id = service.snapshot().running!.id;
+    const earlier = Date.now() - 30 * 60_000;
+    expect(service.updateRunningEntry({ startTime: earlier })).toBeTrue();
+    expect(service.snapshot().running?.startTime).toBe(earlier);
+    expect(service.snapshot().running?.id).toBe(id);
+    expect(service.updateRunningEntry({ startTime: Date.now() + 60_000 })).toBeFalse();
+    expect(service.snapshot().running?.startTime).toBe(earlier);
+  });
+});

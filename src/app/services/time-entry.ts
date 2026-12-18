@@ -1,6 +1,6 @@
 // src/app/services/time-entry.service.ts
 import { Injectable, OnDestroy, inject } from '@angular/core';
-import { BehaviorSubject, Observable, Subscription, combineLatest, interval, switchMap, map, of } from 'rxjs';
+import { BehaviorSubject, Observable, Subscription, combineLatest, timer, switchMap, map, of } from 'rxjs';
 import { v4 as uuidv4 } from 'uuid';
 import {
   TimeEntry, RunningTimeEntry, DailySummary, WeeklySummary, DayGroup, GlobalBalance,
@@ -91,7 +91,7 @@ export class TimeEntryService implements OnDestroy {
         return of(0); // If no entry is running, duration is 0
       }
       // Emit every second (1000ms) to update the time
-      return interval(1000).pipe(
+      return timer(0, 1000).pipe(
         map(() => Date.now() - runningEntry.startTime)
       );
     })
@@ -464,7 +464,7 @@ export class TimeEntryService implements OnDestroy {
   ]).pipe(
     switchMap(([active, startTime]) => {
       if (!active || !startTime) return of(0);
-      return interval(1000).pipe(map(() => Date.now() - startTime));
+      return timer(0, 1000).pipe(map(() => Date.now() - startTime));
     })
   );
 
@@ -514,6 +514,29 @@ export class TimeEntryService implements OnDestroy {
       startedBy: this.device.current(),
     };
     this.saveRunningEntry(newRunningEntry); // persists + queues for the cloud
+  }
+
+  /**
+   * Edit the running timer in place: rename it, or move its start ("I started
+   * at 8:40 and forgot to press play"). The start must be a whole ms in the
+   * past. Returns false if nothing is running, the start is invalid or the
+   * write was refused.
+   */
+  updateRunningEntry(patch: { title?: string | null; startTime?: number }): boolean {
+    const running = this._runningEntry$$.getValue();
+    if (!running) return false;
+    const next: RunningTimeEntry = { ...running };
+    if (patch.title !== undefined) {
+      const title = patch.title?.trim().slice(0, 1000) ?? '';
+      next.title = title || null;
+    }
+    if (patch.startTime !== undefined) {
+      const start = Math.round(patch.startTime);
+      if (!Number.isSafeInteger(start) || start < 0 || start > Date.now()) return false;
+      next.startTime = start;
+    }
+    if (next.title === running.title && next.startTime === running.startTime) return true;
+    return this.saveRunningEntry(next);
   }
 
   stopTracking(): TimeEntry | null {

@@ -389,6 +389,11 @@ export const es: Record<TranslationKey, string> = {
   'timer.lunchBtn': 'Comer',
   'timer.resumeFromLunch': 'Reanudar',
   'timer.startedOn': 'Iniciado en {device} · {browser}',
+  'timer.renameRunning': 'Renombrar la tarea en curso',
+  'timer.startedAt': 'Desde las {time}',
+  'timer.editStart': 'Cambiar la hora de inicio',
+  'timer.startedAtLabel': 'Hora de inicio',
+  'timer.startInFuture': 'El inicio no puede estar en el futuro.',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Trabajo (min)',

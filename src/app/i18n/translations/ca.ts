@@ -389,6 +389,11 @@ export const ca: Record<TranslationKey, string> = {
   'timer.lunchBtn': 'Dinar',
   'timer.resumeFromLunch': 'Reprendre',
   'timer.startedOn': 'Iniciat a {device} · {browser}',
+  'timer.renameRunning': 'Canvia el nom de la tasca en curs',
+  'timer.startedAt': 'Des de les {time}',
+  'timer.editStart': 'Canvia l\'hora d\'inici',
+  'timer.startedAtLabel': 'Hora d\'inici',
+  'timer.startInFuture': 'L\'inici no pot ser en el futur.',
 
   // Pomodoro section extras
   'pomoSection.workMin': 'Treball (min)',

@@ -1,13 +1,15 @@
 // src/app/components/compact-timer/compact-timer.ts
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TimeEntryService } from '../../services/time-entry';
 import { RunningTimeEntry } from '../../models/time-entry.model';
-import { formatDuration } from '../../utils/format';
+import { formatDuration, kendoTimeFormat } from '../../utils/format';
+import { KENDO_TIMEPICKER } from '@progress/kendo-angular-dateinputs';
+import { SettingsService } from '../../services/settings.service';
+import { ClockTimePipe } from '../../pipes/clock-time.pipe';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, combineLatest, map } from 'rxjs';
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import { TranslationService } from '../../i18n';
 import { CloudSyncIndicatorComponent } from '../cloud-sync-indicator/cloud-sync-indicator';
 import { EnterMotionDirective } from '../../shared/enter-motion.directive';
 import { WriteActionDirective } from '../../shared/write-action.directive';
@@ -16,7 +18,7 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-compact-timer',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, TranslatePipe, CloudSyncIndicatorComponent, EnterMotionDirective, WriteActionDirective],
+  imports: [CommonModule, ReactiveFormsModule, KENDO_TIMEPICKER, ClockTimePipe, TranslatePipe, CloudSyncIndicatorComponent, EnterMotionDirective, WriteActionDirective],
   template: `
     <div
       class="backdrop-blur-xl rounded-2xl shadow-sm border p-4 h-full flex flex-col overflow-y-auto transition-colors duration-300"
@@ -81,12 +83,54 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
             {{ runningTime$ | async }}
           </div>
           <div class="text-center">
-            <input
+            <input appWriteAction
+              #runTitle
               type="text"
-              [value]="view.entry.title || translation.t('timer.noTitle')"
-              readonly
-              class="text-slate-700 font-medium text-center bg-transparent border-none w-full cursor-default"
+              [value]="view.entry.title ?? ''"
+              maxlength="1000"
+              [placeholder]="'timer.noTitle' | t"
+              [attr.aria-label]="'timer.renameRunning' | t"
+              [title]="'timer.renameRunning' | t"
+              (keydown.enter)="runTitle.blur()"
+              (keydown.escape)="runTitle.value = view.entry.title ?? ''; runTitle.blur()"
+              (blur)="renameRunning(runTitle.value)"
+              class="text-slate-700 font-medium text-center bg-transparent w-full rounded-md border border-transparent hover:border-slate-200 focus:border-indigo-400 placeholder-slate-400 px-2 py-0.5 transition-colors"
             />
+            @if (editingStart()) {
+              <div appEnter class="mt-2 flex flex-col items-center gap-2">
+                <kendo-timepicker
+                  class="!w-32"
+                  [value]="startDraft()"
+                  (valueChange)="startDraft.set($event); startError.set(false)"
+                  [format]="timeFormat()"
+                  [fillMode]="'outline'"
+                  [size]="'small'"
+                  [attr.aria-label]="'timer.startedAtLabel' | t"
+                ></kendo-timepicker>
+                @if (startError()) {
+                  <div class="text-rose-600 text-xs">{{ 'timer.startInFuture' | t }}</div>
+                }
+                <div class="flex gap-1">
+                  <button type="button" (click)="editingStart.set(false)"
+                    class="px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 active:scale-95 rounded transition">
+                    {{ 'intervals.cancelBtn' | t }}
+                  </button>
+                  <button type="button" appWriteAction (click)="saveStart()"
+                    class="px-2 py-1 text-xs bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded transition">
+                    {{ 'intervals.saveBtn' | t }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <button type="button" appWriteAction (click)="openStartEdit(view.entry.startTime)"
+                [title]="'timer.editStart' | t"
+                class="mt-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600 rounded px-1.5 py-0.5 hover:bg-slate-100 transition-colors">
+                {{ 'timer.startedAt' | t: { time: (view.entry.startTime | clockTime) } }}
+                <svg aria-hidden="true" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M4 20h4l10.5-10.5a2.5 2.5 0 00-3.536-3.536L4.5 16.5 4 20z"/>
+                </svg>
+              </button>
+            }
             @if (view.entry.startedBy; as origin) {
               <div class="mt-1 text-xs text-slate-500 flex items-center justify-center gap-1">
                 <!-- Device icon -->
@@ -154,7 +198,16 @@ import { WriteActionDirective } from '../../shared/write-action.directive';
 export class CompactTimerComponent {
   private timeEntryService = inject(TimeEntryService);
   private fb = inject(FormBuilder);
-  protected translation = inject(TranslationService);
+  private settings = inject(SettingsService);
+
+  readonly timeFormat = computed(() => kendoTimeFormat(this.settings.timeFormat()));
+
+  // Editing the running timer's start ("I started at 8:40 and forgot to press play").
+  readonly editingStart = signal(false);
+  readonly startDraft = signal<Date | null>(null);
+  readonly startError = signal(false);
+  /** The time picker edits hours and minutes on the day the timer started. */
+  private startBase = 0;
 
   timerForm: FormGroup = this.fb.group({ title: [''] });
 
@@ -196,7 +249,34 @@ export class CompactTimerComponent {
     this.timerForm.reset();
   }
 
+  renameRunning(value: string): void {
+    this.timeEntryService.updateRunningEntry({ title: value });
+  }
+
+  openStartEdit(startTime: number): void {
+    this.startBase = startTime;
+    this.startDraft.set(new Date(startTime));
+    this.startError.set(false);
+    this.editingStart.set(true);
+  }
+
+  saveStart(): void {
+    const draft = this.startDraft();
+    if (!draft) return;
+    // Same day the timer started; whole minutes, so 08:40 means 08:40:00.
+    const start = new Date(this.startBase);
+    start.setHours(draft.getHours(), draft.getMinutes(), 0, 0);
+    if (start.getTime() > Date.now()) {
+      this.startError.set(true);
+      return;
+    }
+    if (this.timeEntryService.updateRunningEntry({ startTime: start.getTime() })) {
+      this.editingStart.set(false);
+    }
+  }
+
   stopTracking(): void {
+    this.editingStart.set(false);
     this.timeEntryService.stopTracking();
   }
 
