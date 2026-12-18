@@ -563,6 +563,17 @@ export const en = {
   'picker.timeHint12': 'h:mm am',
   'picker.timeInvalid24': 'Use hh:mm, for example 9:30',
   'picker.timeInvalid12': 'Use h:mm am/pm, for example 9:30 pm',
+  'picker.chooseDate': 'Choose date',
+  'picker.chooseDateTime': 'Choose date and time',
+  'picker.date': 'Date',
+  'picker.time': 'Time',
+  'picker.today': 'Today',
+  'picker.prevMonth': 'Previous month',
+  'picker.nextMonth': 'Next month',
+  'picker.backToToday': 'Back to this month',
+  'picker.dateHint': 'dd/mm/yyyy',
+  'picker.dateInvalid': 'Use dd/mm/yyyy, for example 31/12/2026',
+  'picker.dateTooLate': 'Choose a date up to {date}',
 };
 
 export type TranslationKey = keyof typeof en;

@@ -19,7 +19,7 @@ Local-first and workday-centric: without an account all data lives in the browse
 Used throughout the workday alongside other work, often glanced at via a compact timer. Spanish/Catalan/English speakers; 12h/24h clock preference; light and dark themes.
 
 ## Capabilities and Constraints
-- Angular 21, standalone components, signals; Tailwind utilities with a global dark-theme rewrite; Kendo UI components.
+- Angular 21, standalone components, signals; Tailwind utilities with a global dark-theme rewrite; no UI component library (date/time pickers are in-house).
 - No backend of its own: optional Supabase (free plan) for accounts and sync, Vercel (Hobby) for hosting. Every setting must be exportable/importable and sync to the cloud (see CLAUDE.md).
 - No sign-up in the app: accounts are created by the project admin.
 - Three languages (en, es, ca); every string must exist in all three.

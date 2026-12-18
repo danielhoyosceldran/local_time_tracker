@@ -17,11 +17,6 @@ export function formatClockTime(value: Date | number | string, format: TimeForma
   });
 }
 
-/** Kendo `format` string for a date+time picker, respecting 12h/24h. */
-export function kendoDateTimeFormat(format: TimeFormat): string {
-  return format === '12h' ? 'dd/MM/yyyy hh:mm a' : 'dd/MM/yyyy HH:mm';
-}
-
 /**
  * Formats a duration in milliseconds to HH:MM:SS format.
  * @param ms Duration in milliseconds.

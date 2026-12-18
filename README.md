@@ -5,7 +5,7 @@ manuales, resúmenes diario y semanal, gráfico mensual, calendario de festivos,
 agenda, Pomodoro, recordatorios y antigüedad en la empresa. En inglés, español
 y catalán, con formato 12h/24h y tema claro/oscuro.
 
-Angular 21 (componentes standalone, signals), Tailwind y Kendo UI. Se despliega
+Angular 21 (componentes standalone, signals) y Tailwind, sin librerías de componentes. Se despliega
 en Vercel como PWA instalable.
 
 ## Datos

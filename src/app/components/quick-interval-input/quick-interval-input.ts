@@ -4,10 +4,8 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { EnterMotionDirective } from '../../shared/enter-motion.directive';
 
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors } from '@angular/forms';
-import { KENDO_DATETIMEPICKER } from '@progress/kendo-angular-dateinputs';
+import { DateTimeFieldComponent } from '../../shared/datetime/ui/date-time-field';
 import { TimeEntryService } from '../../services/time-entry';
-import { SettingsService } from '../../services/settings.service';
-import { kendoDateTimeFormat } from '../../utils/format';
 import { v4 as uuidv4 } from 'uuid';
 import { TimeEntry } from '../../models/time-entry.model';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -19,7 +17,7 @@ import { NO_CONFLICTS, checkInterval, recordedIntervals } from '../../utils/inte
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-quick-interval-input',
   standalone: true,
-  imports: [ReactiveFormsModule, KENDO_DATETIMEPICKER, TranslatePipe, WriteActionDirective, IntervalConflictsComponent, EnterMotionDirective],
+  imports: [ReactiveFormsModule, DateTimeFieldComponent, TranslatePipe, WriteActionDirective, IntervalConflictsComponent, EnterMotionDirective],
   template: `
     <div class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white p-4 h-full flex flex-col overflow-y-auto">
       <div class="flex items-center justify-between mb-3">
@@ -38,29 +36,19 @@ import { NO_CONFLICTS, checkInterval, recordedIntervals } from '../../utils/inte
             />
           </div>
 
-          <div class="flex gap-4">
-            <div class="flex-1">
-              <label class="block text-xs font-medium text-slate-600 mb-1">
+          <!-- One row each: a full date and time fits a narrow card without cutting it. -->
+          <div class="space-y-2">
+            <div>
+              <div aria-hidden="true" class="block text-xs font-medium text-slate-600 mb-1">
                 {{ 'quickInterval.startReq' | t }} <span class="text-rose-500">*</span>
-              </label>
-              <kendo-datetimepicker
-                formControlName="startTime"
-                [format]="dateTimeFormat()"
-                [fillMode]="'outline'"
-                [size]="'small'"
-              ></kendo-datetimepicker>
+              </div>
+              <app-date-time-field formControlName="startTime" [label]="'quickInterval.startReq' | t" />
             </div>
-
-            <div class="flex-1">
-              <label class="block text-xs font-medium text-slate-600 mb-1">
+            <div>
+              <div aria-hidden="true" class="block text-xs font-medium text-slate-600 mb-1">
                 {{ 'quickInterval.endReq' | t }} <span class="text-rose-500">*</span>
-              </label>
-              <kendo-datetimepicker
-                formControlName="endTime"
-                [format]="dateTimeFormat()"
-                [fillMode]="'outline'"
-                [size]="'small'"
-              ></kendo-datetimepicker>
+              </div>
+              <app-date-time-field formControlName="endTime" [label]="'quickInterval.endReq' | t" />
             </div>
           </div>
 
@@ -104,9 +92,7 @@ import { NO_CONFLICTS, checkInterval, recordedIntervals } from '../../utils/inte
 export class QuickIntervalInputComponent {
   private fb = inject(FormBuilder);
   private timeEntryService = inject(TimeEntryService);
-  private settings = inject(SettingsService);
 
-  readonly dateTimeFormat = computed(() => kendoDateTimeFormat(this.settings.timeFormat()));
 
   /** True for a moment after a save, so the button can confirm it. */
   readonly justAdded = signal(false);

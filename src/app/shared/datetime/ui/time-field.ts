@@ -1,15 +1,16 @@
 import {
-  ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, forwardRef,
-  inject, input, output, signal, untracked, viewChild,
+  ChangeDetectionStrategy, Component, ElementRef, computed, effect, forwardRef, inject, input, output,
+  signal, untracked, viewChild,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { SettingsService } from '../../../services/settings.service';
 import { TranslatePipe } from '../../../i18n';
 import { EnterMotionDirective } from '../../enter-motion.directive';
 import { SettingRowComponent } from '../../../components/settings-modal/shared/setting-row';
-import { ClockFormat, Meridiem } from '../core/clock-time';
+import { ClockFormat } from '../core/clock-time';
 import { TimeFieldState } from '../state/time-field.state';
-import { placeFloating } from './floating';
+import { FloatingDirective } from './floating';
+import { TimeColumnsComponent } from './time-columns';
 
 let nextId = 0;
 
@@ -24,7 +25,7 @@ let nextId = 0;
   selector: 'app-time-field',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, EnterMotionDirective],
+  imports: [TranslatePipe, EnterMotionDirective, FloatingDirective, TimeColumnsComponent],
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => TimeFieldComponent), multi: true }],
   host: {
     class: 'inline-flex flex-col align-middle',
@@ -36,6 +37,7 @@ let nextId = 0;
   },
   template: `
     <div
+      #shell
       class="tt-field flex items-stretch rounded-lg border bg-white transition-colors"
       [class]="state.invalid() ? 'border-rose-400' : 'border-slate-300 hover:border-slate-400'"
       [class.h-8]="size() === 'sm'"
@@ -63,7 +65,6 @@ let nextId = 0;
         class="min-w-0 flex-1 rounded-l-lg bg-transparent px-2 font-mono text-sm font-medium tabular-nums text-slate-800 placeholder-slate-400"
       />
       <button
-        #trigger
         type="button"
         [disabled]="disabled()"
         [attr.aria-label]="'picker.chooseTime' | t"
@@ -89,51 +90,30 @@ let nextId = 0;
 
     @if (state.open()) {
       <div
-        #popover
         popover="manual"
+        [appFloating]="shell"
+        (shown)="columns.reveal(true)"
         animate.leave="tt-leave"
         role="dialog"
         [id]="popoverId"
         [attr.aria-label]="'picker.chooseTime' | t"
-        (keydown)="onPopoverKey($event)"
-        class="tt-popover tt-floating rounded-xl border border-slate-200 bg-white p-2 text-sm shadow-md shadow-slate-200/50"
+        (keydown.escape)="onPopoverEscape($event)"
+        class="tt-popover rounded-xl border border-slate-200 bg-white p-2 text-sm shadow-md shadow-slate-200/50"
       >
-        <div class="flex gap-1 font-mono tabular-nums">
-          <div role="group" [attr.aria-label]="'picker.hours' | t" data-col="hour" class="tt-time-col">
-            @for (h of state.hours(); track h) {
-              <button type="button"
-                [attr.aria-pressed]="h === state.shownHour()"
-                [tabindex]="h === state.shownHour() ? 0 : -1"
-                [class]="cellClass(h === state.shownHour())"
-                (click)="state.pickHour(h)"
-              >{{ pad(h) }}</button>
-            }
-          </div>
-          <div role="group" [attr.aria-label]="'picker.minutes' | t" data-col="minute" class="tt-time-col">
-            @for (m of state.minutes(); track m) {
-              <button type="button"
-                [attr.aria-pressed]="m === state.value()?.m"
-                [tabindex]="m === state.value()?.m ? 0 : -1"
-                [class]="cellClass(m === state.value()?.m)"
-                (click)="pickMinute(m)"
-              >{{ pad(m) }}</button>
-            }
-          </div>
-          @if (fmt() === '12h') {
-            <div role="group" [attr.aria-label]="'picker.period' | t" data-col="period" class="tt-time-col">
-              @for (p of periods; track p) {
-                <button type="button"
-                  [attr.aria-pressed]="p === state.meridiem()"
-                  [tabindex]="p === state.meridiem() ? 0 : -1"
-                  [class]="cellClass(p === state.meridiem())"
-                  (click)="state.pickMeridiem(p)"
-                >{{ p === 'am' ? 'AM' : 'PM' }}</button>
-              }
-            </div>
-          }
-        </div>
+        <app-time-columns
+          #columns
+          [format]="fmt()"
+          [hours]="state.hours()"
+          [minutes]="state.minutes()"
+          [hour]="state.shownHour()"
+          [minute]="state.value()?.m ?? null"
+          [meridiem]="state.meridiem()"
+          (hourPick)="state.pickHour($event)"
+          (minutePick)="state.pickMinute($event); focusInput()"
+          (meridiemPick)="state.pickMeridiem($event)"
+        />
         <div class="mt-2 border-t border-slate-100 pt-2">
-          <button type="button" (click)="pickNow()"
+          <button type="button" (click)="state.pickNow(); focusInput()"
             class="rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-600 transition-colors hover:bg-indigo-50 hover:text-indigo-700"
           >{{ 'picker.now' | t }}</button>
         </div>
@@ -160,7 +140,6 @@ export class TimeFieldComponent implements ControlValueAccessor {
 
   protected readonly disabled = signal(false);
   protected readonly fmt = computed(() => this.format() ?? this.settings.timeFormat());
-  protected readonly periods: Meridiem[] = ['am', 'pm'];
 
   private readonly id = nextId++;
   protected readonly inputId = `tt-time-${this.id}`;
@@ -168,11 +147,10 @@ export class TimeFieldComponent implements ControlValueAccessor {
   protected readonly popoverId = `tt-time-${this.id}-popover`;
 
   private readonly inputEl = viewChild.required<ElementRef<HTMLInputElement>>('input');
-  private readonly triggerEl = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
-  private readonly popoverEl = viewChild<ElementRef<HTMLElement>>('popover');
 
   private onTouched: () => void = () => {};
   private onFormChange: (value: string) => void = () => {};
+  private usingForms = false;
 
   protected readonly state = new TimeFieldState({
     format: () => this.fmt(),
@@ -192,30 +170,12 @@ export class TimeFieldComponent implements ControlValueAccessor {
   protected readonly inputWidth = computed(() => `calc(${this.fmt() === '12h' ? 8 : 5}ch + 1rem + 2px)`);
 
   constructor() {
+    // [value] binding. With Angular forms the form owns the value (writeValue),
+    // so the unbound input's null must not overwrite it.
     effect(() => {
       const v = this.value();
+      if (this.usingForms) return;
       untracked(() => this.state.setValue(v));
-    });
-
-    // Popover: into the top layer (escapes cards and the settings modal),
-    // placed against the field, the selection scrolled into view and focused.
-    afterRenderEffect(onCleanup => {
-      const el = this.popoverEl()?.nativeElement;
-      if (!el) return;
-      untracked(() => {
-        if (!el.matches(':popover-open')) {
-          el.showPopover();
-          this.place(el);
-          this.revealSelection(el);
-        }
-      });
-      const replace = () => this.place(el);
-      window.addEventListener('resize', replace);
-      window.addEventListener('scroll', replace, true);
-      onCleanup(() => {
-        window.removeEventListener('resize', replace);
-        window.removeEventListener('scroll', replace, true);
-      });
     });
   }
 
@@ -224,6 +184,7 @@ export class TimeFieldComponent implements ControlValueAccessor {
     this.state.setValue(value);
   }
   registerOnChange(fn: (value: string) => void): void {
+    this.usingForms = true;
     this.onFormChange = fn;
   }
   registerOnTouched(fn: () => void): void {
@@ -251,52 +212,15 @@ export class TimeFieldComponent implements ControlValueAccessor {
 
   // ── Popover ─────────────────────────────────────────────────────────
   protected togglePopover(): void {
-    if (this.state.open()) {
-      this.state.closePopover();
-    } else {
-      this.state.openPopover();
-    }
+    if (this.state.open()) this.state.closePopover();
+    else this.state.openPopover();
   }
 
-  protected pickMinute(m: number): void {
-    this.state.pickMinute(m);
-    this.focusInput();
-  }
-
-  protected pickNow(): void {
-    this.state.pickNow();
-    this.focusInput();
-  }
-
-  protected onPopoverKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      this.state.cancelPopover();
-      this.focusInput();
-      return;
-    }
-    const target = e.target as HTMLElement;
-    const column = target.closest<HTMLElement>('[data-col]');
-    if (!column) return;
-    const buttons = Array.from(column.querySelectorAll<HTMLButtonElement>('button'));
-    const index = buttons.indexOf(target as HTMLButtonElement);
-    let next: HTMLElement | undefined;
-    switch (e.key) {
-      case 'ArrowDown': next = buttons[Math.min(buttons.length - 1, index + 1)]; break;
-      case 'ArrowUp': next = buttons[Math.max(0, index - 1)]; break;
-      case 'Home': next = buttons[0]; break;
-      case 'End': next = buttons[buttons.length - 1]; break;
-      case 'ArrowRight':
-      case 'ArrowLeft': {
-        const sibling = (e.key === 'ArrowRight' ? column.nextElementSibling : column.previousElementSibling) as HTMLElement | null;
-        next = sibling?.querySelector<HTMLElement>('[tabindex="0"]') ?? sibling?.querySelector<HTMLElement>('button') ?? undefined;
-        break;
-      }
-      default: return;
-    }
+  protected onPopoverEscape(e: Event): void {
     e.preventDefault();
-    next?.focus();
+    e.stopPropagation();
+    this.state.cancelPopover();
+    this.focusInput();
   }
 
   protected onFocusOut(e: FocusEvent): void {
@@ -308,32 +232,7 @@ export class TimeFieldComponent implements ControlValueAccessor {
     if (this.state.open() && !this.host.nativeElement.contains(e.target as Node)) this.state.closePopover();
   }
 
-  protected cellClass(selected: boolean): string {
-    const base = 'h-7 w-11 shrink-0 rounded-md text-center transition-colors';
-    return selected
-      ? `${base} bg-indigo-600 font-semibold text-white`
-      : `${base} text-slate-600 hover:bg-indigo-50 hover:text-indigo-700`;
-  }
-
-  protected pad(n: number): string {
-    return String(n).padStart(2, '0');
-  }
-
-  private focusInput(): void {
+  focusInput(): void {
     this.inputEl().nativeElement.focus({ preventScroll: true });
-  }
-
-  private place(el: HTMLElement): void {
-    placeFloating(el, this.triggerEl().nativeElement.parentElement as HTMLElement);
-  }
-
-  /** Centres each column on its selection and focuses the first one. */
-  private revealSelection(el: HTMLElement): void {
-    const selected = Array.from(el.querySelectorAll<HTMLElement>('[data-col] [tabindex="0"]'));
-    for (const button of selected) {
-      const column = button.parentElement as HTMLElement;
-      column.scrollTop = button.offsetTop - column.offsetTop - (column.clientHeight - button.offsetHeight) / 2;
-    }
-    (selected[0] ?? el.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
   }
 }

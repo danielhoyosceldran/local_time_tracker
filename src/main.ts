@@ -1,5 +1,3 @@
-/// <reference types="@angular/localize" />
-
 import { registerLocaleData } from '@angular/common';
 import localeEs from '@angular/common/locales/es';
 import { bootstrapApplication } from '@angular/platform-browser';

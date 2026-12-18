@@ -164,10 +164,16 @@ los helpers centralizados de [src/app/utils/format.ts](src/app/utils/format.ts):
 - **En plantilla:** `{{ valor | clockTime }}`
   ([ClockTimePipe](src/app/pipes/clock-time.pipe.ts), impuro, lee el signal).
 - **En TypeScript:** `formatClockTime(valor, this.settings.timeFormat())`.
-- **En pickers de Kendo** (`kendo-timepicker` / `kendo-datetimepicker`): enlaza
-  `[format]` a un `computed` con `kendoTimeFormat(fmt)` o `kendoDateTimeFormat(fmt)`
-  en vez de codificar `'HH:mm'`. Dentro del modal de ajustes usa
-  `draft.timeFormat()` para que el cambio se refleje en vivo.
+- **Para editar horas y fechas** usa los pickers propios de
+  [src/app/shared/datetime/](src/app/shared/datetime/), no un `<input type="time|date">`
+  ni una librería: `app-time-field` (valor `"HH:mm"`), `app-date-time-field`
+  (`Date`) y `app-date-field` (ISO `"yyyy-MM-dd"`). Admiten `[value]` +
+  `(valueChange)` o formularios de Angular, y siempre se puede escribir a mano.
+  Por defecto siguen `SettingsService.timeFormat()`; dentro del modal de ajustes
+  pasa `[format]="draft.timeFormat()"` para que el cambio se vea en vivo.
+  La lógica está separada de la vista: `core/` (TS puro: parseo, pasos,
+  rejilla del mes), `state/` (controladores con signals, testeados) y `ui/`
+  (plantillas). Cambiar el aspecto no toca `core/` ni `state/`.
 
 El almacenamiento interno de horas sigue en `"HH:mm"` 24h; el ajuste solo afecta a
 la presentación.

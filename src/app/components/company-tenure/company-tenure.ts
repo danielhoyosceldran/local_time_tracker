@@ -1,5 +1,6 @@
 // src/app/components/company-tenure/company-tenure.ts
 import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { DateFieldComponent } from '../../shared/datetime/ui/date-field';
 import { CommonModule } from '@angular/common';
 import { SettingsService } from '../../services/settings.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -22,7 +23,7 @@ interface Tenure {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-company-tenure',
   standalone: true,
-  imports: [CommonModule, TranslatePipe, TenureCelebrationModalComponent, WriteActionDirective],
+  imports: [CommonModule, TranslatePipe, TenureCelebrationModalComponent, WriteActionDirective, DateFieldComponent],
   template: `
     <div class="bg-white/80 backdrop-blur-xl border border-white rounded-2xl shadow-sm shadow-slate-200/50 p-4 h-full flex flex-col overflow-hidden">
       <!-- Header -->
@@ -96,14 +97,11 @@ interface Tenure {
             <p class="text-xs text-slate-500 text-center">{{ 'tenure.prompt' | t }}</p>
           }
           <label for="tenure-start-date" class="text-xs font-medium text-slate-500">{{ 'tenure.startDate' | t }}</label>
-          <input
-            #dateInput
-            id="tenure-start-date"
-            type="date"
-            [value]="draft()"
+          <app-date-field
+            inputId="tenure-start-date"
+            [value]="draft() || null"
             [max]="todayStr"
-            (input)="draft.set(dateInput.value)"
-            class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 focus:border-violet-400"
+            (valueChange)="draft.set($event ?? '')"
           />
           <div class="flex gap-2 mt-1">
             <button appWriteAction

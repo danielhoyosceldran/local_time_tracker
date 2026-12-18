@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { KENDO_DATETIMEPICKER } from '@progress/kendo-angular-dateinputs';
+import { DateTimeFieldComponent } from '../../shared/datetime/ui/date-time-field';
 import { TimeEntryService } from '../../services/time-entry';
 import { SettingsService } from '../../services/settings.service';
 import { ExpectedHoursService } from '../../services/expected-hours.service';
 import { DayGroup, TimeEntry } from '../../models/time-entry.model';
-import { formatDuration, formatHoursToTime, kendoDateTimeFormat } from '../../utils/format';
+import { formatDuration, formatHoursToTime } from '../../utils/format';
 import { Observable, combineLatest, map, take } from 'rxjs';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { ClockTimePipe } from '../../pipes/clock-time.pipe';
@@ -32,7 +32,7 @@ interface WeekGroup {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-intervals-view',
   standalone: true,
-  imports: [CommonModule, FormsModule, KENDO_DATETIMEPICKER, TranslatePipe, ClockTimePipe, EnterMotionDirective, WriteActionDirective, IntervalConflictsComponent],
+  imports: [CommonModule, FormsModule, DateTimeFieldComponent, TranslatePipe, ClockTimePipe, EnterMotionDirective, WriteActionDirective, IntervalConflictsComponent],
   template: `
     <div class="h-full flex flex-col bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white overflow-hidden">
       <!-- Toolbar -->
@@ -150,18 +150,16 @@ interface WeekGroup {
                                       class="w-full px-2 py-1 border border-slate-300 rounded text-xs"
                                     ></textarea>
                                     <div class="space-y-1">
-                                      <kendo-datetimepicker
+                                      <app-date-time-field
                                         [value]="editStart()"
                                         (valueChange)="editStart.set($event)"
-                                        [format]="dateTimeFormat()"
-                                        [fillMode]="'outline'"
-                                      ></kendo-datetimepicker>
-                                      <kendo-datetimepicker
+                                        [label]="'intervals.start' | t"
+                                      />
+                                      <app-date-time-field
                                         [value]="editEnd()"
                                         (valueChange)="editEnd.set($event)"
-                                        [format]="dateTimeFormat()"
-                                        [fillMode]="'outline'"
-                                      ></kendo-datetimepicker>
+                                        [label]="'intervals.end' | t"
+                                      />
                                     </div>
                                     <app-interval-conflicts
                                       [check]="editConflicts()"
@@ -265,7 +263,6 @@ export class IntervalsViewComponent {
 
   formatDuration = formatDuration;
   formatHoursToTime = formatHoursToTime;
-  readonly dateTimeFormat = computed(() => kendoDateTimeFormat(this.settings.timeFormat()));
 
   private readonly allEntries = toSignal(this.timeEntryService.entries$, { initialValue: [] });
   private readonly running = toSignal(this.timeEntryService.runningEntry$, { initialValue: null });

@@ -63,3 +63,16 @@ export function addMonths(date: LocalDate, months: number): LocalDate {
 export function formatDate(date: LocalDate): string {
   return `${String(date.d).padStart(2, '0')}/${String(date.m).padStart(2, '0')}/${date.y}`;
 }
+
+/** Storage form used across the app (holidays, absences, settings): "yyyy-MM-dd". */
+export function toIsoDate(date: LocalDate): string {
+  return `${date.y}-${String(date.m).padStart(2, '0')}-${String(date.d).padStart(2, '0')}`;
+}
+
+/** Reads the storage form. Anything else, or an impossible day, is null. */
+export function fromIsoDate(value: string | null | undefined): LocalDate | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '');
+  if (!match) return null;
+  const date = { y: Number(match[1]), m: Number(match[2]), d: Number(match[3]) };
+  return isValidDate(date) ? date : null;
+}

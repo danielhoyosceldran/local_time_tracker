@@ -132,7 +132,10 @@ Soft and rounded: cards and primary buttons `rounded-2xl` (16px), inputs and sec
 - White (#fff, `bg-white/95` variants), 16px radius, 1px slate border, ambient shadow, generous padding.
 
 ### Inputs / Fields
-- Kendo date/time pickers themed to the neutrals; 8px radius, slate border, indigo focus ring.
+- Text inputs: 8px radius, slate-300 border (hover slate-400), white fill, indigo focus ring on the whole shell (`tt-field`).
+- Date/time pickers are in-house (`src/app/shared/datetime/`): an ordinary input you can always type into, values in JetBrains Mono (`font-mono tabular-nums`), the format as placeholder, and a separate icon button that opens a `tt-popover` (rounded-xl, slate-200 border, soft shadow). No tabs, no Set/Cancel: picking commits, Esc reverts, one footer action ("Now" / "Today").
+- Calendar cells reuse the holiday-calendar vocabulary: today `ring-2 ring-inset ring-indigo-500 bg-indigo-50`, selected `bg-indigo-600 text-white`, weekend `bg-slate-50/50`. Time columns: selected `bg-indigo-600`, no scrollbar.
+- Errors: `text-xs text-rose-600` under the field, revealed with `appEnter="reveal"`; the typed text stays so it can be fixed.
 
 ### Navigation
 - Dashboard nav (desktop) and mobile menu; active item indigo-tinted.
