@@ -2,24 +2,25 @@ import { Directive, ElementRef, effect, inject, input, output, untracked } from 
 import { EASE_OUT, prefersReducedMotion } from './enter-motion.directive';
 
 /**
- * Renders a clock-like string ("01:23:45") one span per character and, when
- * asked, rolls the digits in one after another, each rising out of its own
- * slot like a mechanical counter. Separators only fade, so the eye follows the
- * numbers.
+ * Renders a clock-like string ("01:23:45") one span per character.
  *
- *   <div [appRollDigits]="time" [roll]="justStarted()" (rolled)="…"></div>
+ *   <div [appRollDigits]="time" [roll]="justStarted()" tick="up" (rolled)="…"></div>
  *
- * The roll plays at most once per element, the first time the text is
- * non-empty while `roll` is true.
+ * `roll`: the first time the text is non-empty while it is true, the digits
+ * spin in like an odometer. Each one starts empty, races through a strip of
+ * numbers inside its own slot and settles on its value; the columns on the
+ * right travel further in the same time, so they spin faster, like gears. The
+ * whole number settles from 0.96 and the separators fade in behind. It plays at
+ * most once per element.
  *
- * With `tick` set, every later change swaps only the digits that changed with a
- * short, small slide + fade (no blur, no clip, no stagger): it runs every
- * second, so it stays quiet. 'up' for a counter that counts up (the new digit
- * rises from below), 'down' for a countdown (it drops from above). Without
- * `tick`, later changes swap the characters with no motion.
+ * `tick`: every later change swaps only the digits that changed with a short,
+ * small slide + fade (no blur, no clip, no stagger): it runs every second, so
+ * it stays quiet. 'up' for a counter that counts up (the new digit rises from
+ * below), 'down' for a countdown (it drops from above). Without `tick`, later
+ * changes swap the characters with no motion.
  *
- * Only call for it after a pointer action on the control itself: keyboard
- * shortcuts and changes from another tab or device stay instant.
+ * Only call for the roll after a pointer action on the control itself:
+ * keyboard shortcuts and changes from another tab or device stay instant.
  */
 @Directive({
   selector: '[appRollDigits]',
@@ -29,8 +30,6 @@ export class RollDigitsDirective {
   readonly appRollDigits = input<string | null>('');
   /** Roll in on the first non-empty text. */
   readonly roll = input(false);
-  /** 'below': digits rise into place (start). 'above': they drop in (a recorded total). */
-  readonly rollFrom = input<'below' | 'above'>('below');
   /** Animate each change of a digit (see above). */
   readonly tick = input<'up' | 'down' | null>(null);
   /** Emitted once, right after the roll starts. */
@@ -39,8 +38,10 @@ export class RollDigitsDirective {
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private chars: HTMLSpanElement[] = [];
   private played = false;
-  /** True while the entry roll plays, so a tick doesn't cut into it. */
-  private rolling = false;
+  /** Running roll animations; while any is alive the slots hold strips. */
+  private rollAnims: Animation[] = [];
+  /** Latest text, applied when the roll ends if it changed meanwhile. */
+  private text = '';
 
   constructor() {
     effect(() => {
@@ -50,8 +51,14 @@ export class RollDigitsDirective {
     });
   }
 
+  private get rolling(): boolean {
+    return this.rollAnims.length > 0;
+  }
+
   private render(text: string, roll: boolean): void {
+    this.text = text;
     if (text.length !== this.chars.length) {
+      this.cancelRoll();
       this.chars = Array.from(text, ch => {
         const span = document.createElement('span');
         span.style.display = 'inline-block';
@@ -59,14 +66,11 @@ export class RollDigitsDirective {
         return span;
       });
       this.el.replaceChildren(...this.chars);
-    } else {
-      const tick = this.tick();
-      this.chars.forEach((span, i) => {
-        if (span.textContent === text[i]) return;
-        span.textContent = text[i];
-        if (tick && !this.rolling && /\d/.test(text[i])) this.tickDigit(span, tick);
-      });
+    } else if (!this.rolling) {
+      this.swap(text, this.tick());
     }
+    // While rolling, the strips keep spinning towards the first value; the
+    // latest text lands when they finish.
 
     if (!text || !roll || this.played) return;
     this.played = true;
@@ -74,46 +78,109 @@ export class RollDigitsDirective {
     this.rolled.emit();
   }
 
+  private swap(text: string, tick: 'up' | 'down' | null): void {
+    this.chars.forEach((span, i) => {
+      if (span.textContent === text[i]) return;
+      span.textContent = text[i];
+      if (tick && /\d/.test(text[i])) this.tickDigit(span, tick);
+    });
+  }
+
   private play(): void {
     if (typeof this.el.animate !== 'function') return;
-    const reduced = prefersReducedMotion();
-    const offset = this.rollFrom() === 'below' ? '70%' : '-70%';
-    const STAGGER = 35;
-    const DURATION = 280;
 
-    // Clip to the line box so each digit comes out of its own slot; only while
-    // rolling, so no glyph is ever cut at rest.
-    if (!reduced) this.el.style.clipPath = 'inset(0 -0.5em)';
+    if (prefersReducedMotion()) {
+      this.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: EASE_OUT });
+      return;
+    }
 
-    let last: Animation | null = null;
-    this.chars.forEach((span, i) => {
-      const isDigit = /\d/.test(span.textContent ?? '');
-      const frames: Keyframe[] =
-        reduced || !isDigit
-          ? [{ opacity: 0 }, { opacity: 1 }]
-          : [
-              { opacity: 0, transform: `translateY(${offset})`, filter: 'blur(4px)' },
-              { opacity: 1, transform: 'none', filter: 'blur(0)' },
-            ];
-      last = span.animate(frames, {
-        duration: DURATION,
-        delay: i * STAGGER,
+    // One-shot, right after a click: the delight budget, so longer than UI motion.
+    const DURATION = 700;
+    const STAGGER = 30;
+    const anims: Animation[] = [];
+
+    anims.push(
+      this.el.animate([{ transform: 'scale(0.96)' }, { transform: 'none' }], {
+        duration: DURATION + STAGGER * this.chars.length,
         easing: EASE_OUT,
-        fill: 'backwards',
-      });
+      }),
+    );
+
+    let digitIndex = 0;
+    this.chars.forEach((span, i) => {
+      const ch = span.textContent ?? '';
+      const delay = i * STAGGER;
+      if (!/\d/.test(ch)) {
+        anims.push(
+          span.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: DURATION / 2,
+            delay: delay + DURATION / 4,
+            easing: EASE_OUT,
+            fill: 'backwards',
+          }),
+        );
+        return;
+      }
+
+      // Empty line, then the numbers counting up to the value.
+      const spins = 3 + digitIndex++;
+      const target = Number(ch);
+      const lines = ['\u00a0'];
+      for (let k = spins - 1; k >= 0; k--) lines.push(String((target - k + 10) % 10));
+
+      const strip = document.createElement('span');
+      strip.style.cssText = 'position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;text-align:center';
+      for (const line of lines) {
+        const item = document.createElement('span');
+        item.textContent = line;
+        strip.appendChild(item);
+      }
+      const ghost = document.createElement('span');
+      ghost.style.visibility = 'hidden';
+      ghost.textContent = ch;
+
+      // The slot keeps the digit's own box (and baseline) and clips the strip.
+      span.style.position = 'relative';
+      span.style.clipPath = 'inset(0 -0.2em)';
+      span.replaceChildren(ghost, strip);
+
+      const end = `translateY(-${((lines.length - 1) / lines.length) * 100}%)`;
+      anims.push(
+        strip.animate([{ transform: 'none' }, { transform: end }], {
+          duration: DURATION,
+          delay,
+          easing: EASE_OUT,
+          fill: 'both',
+        }),
+      );
     });
 
-    this.rolling = true;
-    const clear = () => {
-      this.el.style.clipPath = '';
-      this.rolling = false;
-    };
-    if (last) {
-      (last as Animation).onfinish = clear;
-      (last as Animation).oncancel = clear;
-    } else {
-      clear();
-    }
+    this.rollAnims = anims;
+    Promise.all(anims.map(a => a.finished)).then(
+      () => this.endRoll(),
+      () => {},
+    );
+  }
+
+  /** Puts plain characters back in the slots and lands any tick that arrived. */
+  private endRoll(): void {
+    if (!this.rolling) return;
+    this.rollAnims = [];
+    const shown = this.chars.map(span => {
+      const digit = span.querySelector('span[style*="hidden"]')?.textContent;
+      span.style.position = '';
+      span.style.clipPath = '';
+      span.getAnimations().forEach(a => a.cancel());
+      span.textContent = digit ?? span.textContent;
+      return span.textContent;
+    });
+    if (shown.join('') !== this.text) this.swap(this.text, this.tick());
+  }
+
+  private cancelRoll(): void {
+    const anims = this.rollAnims;
+    this.rollAnims = [];
+    anims.forEach(a => a.cancel());
   }
 
   private tickDigit(span: HTMLSpanElement, dir: 'up' | 'down'): void {

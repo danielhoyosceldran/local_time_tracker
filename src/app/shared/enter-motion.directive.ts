@@ -16,6 +16,10 @@ export type EnterPreset = 'swap' | 'fade' | 'reveal' | 'pop';
 
 /** Mirrors --ease-out in styles.css (WAAPI can't read CSS variables). */
 export const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
+/** Mirrors --ease-in-out: things that move across the screen. */
+export const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
+/** Mirrors --ease-bounce: a playful landing, entering only. */
+export const EASE_BOUNCE = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 
 const ENTERING_ATTR = 'data-tt-entering';
 

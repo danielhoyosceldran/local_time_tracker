@@ -238,6 +238,16 @@ inventar curvas o duraciones nuevas:
   ([enter-motion.directive.ts](src/app/shared/enter-motion.directive.ts),
   presets `swap`/`fade`/`reveal`/`pop`). No se ejecuta en la carga inicial ni si
   un ancestro ya está entrando.
+- **Empezar / parar el timer** (solo con clic): al empezar, `appRollDigits`
+  con `[roll]` hace un odómetro: cada dígito recorre una tira de números en su
+  hueco y se asienta (700 ms `--ease-out`, 30 ms de stagger, las columnas de la
+  derecha giran más). Al parar, el número grande vuela y encoge hasta el aviso
+  "registrado" cambiando a verde (`snapshotText`/`flyText` de
+  [fly-text.ts](src/app/shared/fly-text.ts), 520 ms `--ease-in-out`), y al
+  aterrizar salta el check (`--ease-bounce`) y entra la etiqueta.
+  Los estados de la tarjeta (parado / en marcha / comida) comparten una celda
+  de grid: el que sale hace `tt-leave` encima del que entra (sin saltos) y la
+  cabecera no se desmonta, solo entra/sale la etiqueta "activo".
 - **Dígitos de timers** (timer, comida, pomodoro): `appRollDigits` con
   `tick="up|down"` cambia solo el dígito que cambia, 180 ms `--ease-out`,
   desliz de 30 % + fundido (sin blur, clip ni stagger: va cada segundo). Nada más

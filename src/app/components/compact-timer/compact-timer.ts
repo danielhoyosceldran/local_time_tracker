@@ -1,5 +1,5 @@
 // src/app/components/compact-timer/compact-timer.ts
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TimeEntryService } from '../../services/time-entry';
 import { RunningTimeEntry } from '../../models/time-entry.model';
@@ -14,7 +14,8 @@ import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, combineLatest, map } from 'rxjs';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { CloudSyncIndicatorComponent } from '../cloud-sync-indicator/cloud-sync-indicator';
-import { EnterMotionDirective } from '../../shared/enter-motion.directive';
+import { EASE_BOUNCE, EASE_OUT, EnterMotionDirective } from '../../shared/enter-motion.directive';
+import { TextSnapshot, flyText, snapshotText } from '../../shared/fly-text';
 import { WriteActionDirective } from '../../shared/write-action.directive';
 import { RollDigitsDirective } from '../../shared/roll-digits.directive';
 
@@ -30,14 +31,31 @@ import { RollDigitsDirective } from '../../shared/roll-digits.directive';
         ? 'bg-orange-50/90 border-orange-200 shadow-orange-100'
         : 'bg-white/80 border-white shadow-slate-200/50'"
     >
-      @if (lunchBreakActive$ | async) {
-        <!-- Lunch Break State -->
-        <div appEnter class="flex items-center justify-between mb-3">
-          <h3 class="text-orange-700 font-bold">{{ 'timer.lunchBreakTitle' | t }}</h3>
-          <span class="px-2 py-0.5 bg-orange-100 text-orange-600 text-xs font-bold rounded-full tracking-wider">
+      <!-- Header: stays mounted between idle and running; only the badge comes and goes -->
+      <div class="flex items-center justify-between mb-3">
+        @if (lunchBreakActive$ | async) {
+          <h3 appEnter class="text-orange-700 font-bold">{{ 'timer.lunchBreakTitle' | t }}</h3>
+          <span appEnter="pop" class="px-2 py-0.5 bg-orange-100 text-orange-600 text-xs font-bold rounded-full tracking-wider">
             {{ 'timer.lunchBreakBadge' | t }}
           </span>
-        </div>
+        } @else {
+          <h3 appEnter class="text-slate-800 font-bold flex items-center gap-1.5">{{ 'timer.compactTitle' | t }} <app-cloud-sync-indicator /></h3>
+          @if (runningView$ | async) {
+            <span appEnter="pop" animate.leave="tt-leave" class="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full tracking-wider">
+              {{ 'timer.active' | t }}
+            </span>
+          }
+        }
+      </div>
+
+      <!--
+        The states share one grid cell: the one leaving fades out on top of the
+        one entering, so nothing vanishes or pops in, and nothing jumps.
+      -->
+      <div class="flex-1 grid">
+      @if (lunchBreakActive$ | async) {
+        <!-- Lunch Break State -->
+        <div animate.leave="tt-leave" class="col-start-1 row-start-1 flex flex-col">
 
         <div appEnter class="flex-1 flex flex-col items-center justify-center rounded-xl p-6 mb-4">
           <!-- Fork & knife icon -->
@@ -72,18 +90,14 @@ import { RollDigitsDirective } from '../../shared/roll-digits.directive';
         >
           {{ 'timer.resumeFromLunch' | t }}
         </button>
+        </div>
       } @else if (runningView$ | async; as view) {
         <!-- Running State -->
-        <div appEnter class="flex items-center justify-between mb-3">
-          <h3 class="text-slate-800 font-bold flex items-center gap-1.5">{{ 'timer.compactTitle' | t }} <app-cloud-sync-indicator /></h3>
-          <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full tracking-wider">
-            {{ 'timer.active' | t }}
-          </span>
-        </div>
+        <div animate.leave="tt-leave" class="col-start-1 row-start-1 flex flex-col">
 
         <!-- Time Display -->
         <div appEnter class="flex-1 flex flex-col items-center justify-center rounded-xl p-6 mb-4">
-          <div class="text-5xl font-extrabold font-mono tracking-tighter text-indigo-600 mb-2"
+          <div #bigTime class="text-5xl font-extrabold font-mono tracking-tighter text-indigo-600 mb-2"
             [appRollDigits]="runningTime$ | async"
             tick="up"
             [roll]="rollStart()"
@@ -174,12 +188,10 @@ import { RollDigitsDirective } from '../../shared/roll-digits.directive';
             </button>
           }
         </div>
+        </div>
       } @else {
         <!-- Start Form -->
-        <div appEnter class="flex items-center justify-between mb-3">
-          <h3 class="text-slate-800 font-bold flex items-center gap-1.5">{{ 'timer.compactTitle' | t }} <app-cloud-sync-indicator /></h3>
-        </div>
-
+        <div animate.leave="tt-leave" class="col-start-1 row-start-1 flex flex-col">
         <form appEnter [formGroup]="timerForm" (ngSubmit)="startTracking()" class="flex-1 justify-between flex flex-col space-y-3">
           <div>
             <input
@@ -194,14 +206,14 @@ import { RollDigitsDirective } from '../../shared/roll-digits.directive';
 
           <div class="mt-auto space-y-3">
             @if (lastRecorded(); as recorded) {
-              <!-- The total that was just saved, dropping into place -->
-              <div animate.leave="tt-leave" role="status"
+              <!-- The total that was just saved: the big counter flies down into it -->
+              <div #recordedPill animate.leave="tt-leave" role="status"
                 class="flex items-center justify-center gap-1.5 text-sm font-medium text-emerald-700">
-                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <svg #recordedCheck aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                 </svg>
-                <span class="font-mono font-bold tracking-tight" [appRollDigits]="recorded" [roll]="true" rollFrom="above"></span>
-                <span>{{ 'timer.recorded' | t }}</span>
+                <span #recordedTime class="font-mono font-extrabold tracking-tighter" [appRollDigits]="recorded"></span>
+                <span #recordedLabel>{{ 'timer.recorded' | t }}</span>
               </div>
             }
             <button appWriteAction
@@ -212,7 +224,9 @@ import { RollDigitsDirective } from '../../shared/roll-digits.directive';
             </button>
           </div>
         </form>
+        </div>
       }
+      </div>
     </div>
   `,
 })
@@ -220,6 +234,14 @@ export class CompactTimerComponent {
   private timeEntryService = inject(TimeEntryService);
   private fb = inject(FormBuilder);
   private destroyRef = inject(DestroyRef);
+  private injector = inject(Injector);
+
+  private readonly bigTime = viewChild<ElementRef<HTMLElement>>('bigTime');
+  private readonly recordedPill = viewChild<ElementRef<HTMLElement>>('recordedPill');
+  private readonly recordedCheck = viewChild<ElementRef<SVGElement>>('recordedCheck');
+  private readonly recordedTime = viewChild<ElementRef<HTMLElement>>('recordedTime');
+  private readonly recordedLabel = viewChild<ElementRef<HTMLElement>>('recordedLabel');
+  private flight: Animation | null = null;
 
   /**
    * Set by a click on START so the new running view rolls its digits in.
@@ -267,7 +289,10 @@ export class CompactTimerComponent {
   timerForm: FormGroup = this.fb.group({ title: [''] });
 
   constructor() {
-    this.destroyRef.onDestroy(() => clearTimeout(this.recordedTimer));
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.recordedTimer);
+      this.flight?.cancel();
+    });
   }
 
   runningEntry$: Observable<RunningTimeEntry | null> = this.timeEntryService.runningEntry$;
@@ -336,11 +361,46 @@ export class CompactTimerComponent {
   stopTracking(): void {
     this.editingStart.set(false);
     this.rollStart.set(false);
+    // Snapshot the counter before the running view goes away.
+    const big = this.bigTime()?.nativeElement;
+    const from = snapshotText(big);
     const entry = this.timeEntryService.stopTracking();
     if (!entry) return;
+    // The copy takes over: the original must not fade out beside it.
+    if (from && big) big.style.opacity = '0';
     this.clearRecorded();
     this.lastRecorded.set(formatDuration(entry.duration));
-    this.recordedTimer = setTimeout(() => this.lastRecorded.set(null), 3000);
+    this.recordedTimer = setTimeout(() => this.lastRecorded.set(null), 3500);
+    afterNextRender({ write: () => this.landRecorded(from) }, { injector: this.injector });
+  }
+
+  /**
+   * The big counter flies down and shrinks into the "recorded" line, turning
+   * green on the way; when it lands, the check pops and the label slides in.
+   */
+  private landRecorded(from: TextSnapshot | null): void {
+    const time = this.recordedTime()?.nativeElement;
+    const pill = this.recordedPill()?.nativeElement;
+    if (!time || !pill || typeof pill.animate !== 'function') return;
+
+    this.flight?.cancel();
+    this.flight = from ? flyText(from, time) : null;
+    if (!this.flight) {
+      pill.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: EASE_OUT });
+      return;
+    }
+
+    const landAt = this.flight.effect?.getTiming().duration as number;
+    // The real total appears the frame the copy lands on it.
+    time.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: landAt - 1, fill: 'backwards' });
+    this.recordedCheck()?.nativeElement.animate(
+      [{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'none' }],
+      { duration: 300, delay: landAt, easing: EASE_BOUNCE, fill: 'backwards' },
+    );
+    this.recordedLabel()?.nativeElement.animate(
+      [{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 200, delay: landAt + 60, easing: EASE_OUT, fill: 'backwards' },
+    );
   }
 
   private clearRecorded(): void {
