@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.4.0",
+    "date": "2026-12-19",
+    "notes": [
+      "Your year in hours: from 20 December to 10 January, a summary of your year as stories — total hours, month by month, your usual start and finish, a week heatmap, records and streaks, the balance, your vacation and top tasks — ending with the archetype that best describes your year",
+      "It opens by itself the first time you load the app in those dates, and after that from the \"Your 2026\" button next to What's new; it is worked out on your device and never leaves it",
+      "The weekly progress bars spring up when you hover them and show their hours",
+      "The timer card slides between the timer and adding an interval",
+      "Stopping the timer flies the time into the recorded line, and the timer, lunch and pomodoro digits only move the digit that changes"
+    ]
+  },
+  {
     "version": "1.3.0",
     "date": "2026-12-19",
     "notes": [
