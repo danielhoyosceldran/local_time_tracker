@@ -10,6 +10,8 @@ import { WriteAccessService } from '../write-access.service';
 import { STORAGE_KEY, TimeEntryService } from '../time-entry';
 import { EntryRow, EntryRowPayload } from './cloud-sync.logic';
 import { SchemaCheck } from './cloud-auth.service';
+import { AbsenceService, ABSENCES_STORAGE_KEY } from '../absence.service';
+import { HolidayService } from '../holiday.service';
 
 type Result = { data?: unknown; error?: { code: string; message: string } | null; count?: number };
 
@@ -148,6 +150,48 @@ describe('CloudSyncService', () => {
     };
     return remote;
   }
+
+  describe('holiday settings (absences, per-year vacation days)', () => {
+    let upserted: { key: string; value: string | null }[];
+
+    beforeEach(() => {
+      upserted = [];
+      client.upsert = async (table, rows) => {
+        if (table === 'user_settings') upserted.push(...(rows as { key: string; value: string | null }[]));
+        return { error: null };
+      };
+    });
+
+    it('pushes absences and the per-year allowance as soon as they change', async () => {
+      await signIn();
+      TestBed.inject(AbsenceService).set({ date: '2027-01-12', kind: 'leave', hours: 2.5 });
+      TestBed.inject(HolidayService).setTotalForYear(2027, 25);
+      await new Promise(r => setTimeout(r, 300)); // the flush is debounced
+      await settle();
+
+      const last = (key: string) => [...upserted].reverse().find(r => r.key === key)?.value;
+      expect(JSON.parse(last(ABSENCES_STORAGE_KEY)!)).toEqual([{ date: '2027-01-12', kind: 'leave', hours: 2.5 }]);
+      expect(JSON.parse(last('timeTrackerHolidays')!)).toEqual({ total: 22, byYear: { '2027': 25 } });
+    });
+
+    it('applies absences and the allowance written by another device', async () => {
+      const absences = JSON.stringify([{ date: '2027-02-03', kind: 'sick', hours: null }]);
+      client.select = async table => table === 'user_settings'
+        ? { data: [
+            { key: ABSENCES_STORAGE_KEY, value: absences, updated_at: '2026-12-18T10:00:00.000000+00:00' },
+            { key: 'timeTrackerHolidays', value: '{"total":22,"byYear":{"2027":24}}', updated_at: '2026-12-18T10:00:01.000000+00:00' },
+          ], error: null }
+        : { data: [], count: 0, error: null };
+      await signIn();
+      await service.syncNow();
+      await settle();
+
+      expect(localStorage.getItem(ABSENCES_STORAGE_KEY)).toBe(absences);
+      expect(localStorage.getItem('timeTrackerHolidays')).toBe('{"total":22,"byYear":{"2027":24}}');
+      // Applying remote values does not bounce them back up.
+      expect(upserted.some(r => r.key === ABSENCES_STORAGE_KEY)).toBeFalse();
+    });
+  });
 
   describe('rows refused by RLS (id owned by another account)', () => {
     const rlsError = { code: '42501', message: 'new row violates row-level security policy for table "time_entries"' };
