@@ -238,8 +238,10 @@ inventar curvas o duraciones nuevas:
   ([enter-motion.directive.ts](src/app/shared/enter-motion.directive.ts),
   presets `swap`/`fade`/`reveal`/`pop`). No se ejecuta en la carga inicial ni si
   un ancestro ya está entrando.
-- **Nunca** animes lo que cambia cada segundo (dígitos de timers) ni acciones de
-  teclado.
+- **Dígitos de timers** (timer, comida, pomodoro): `appRollDigits` con
+  `tick="up|down"` cambia solo el dígito que cambia, 180 ms `--ease-out`,
+  desliz de 30 % + fundido (sin blur, clip ni stagger: va cada segundo). Nada más
+  que cambie cada segundo se anima. **Nunca** animes acciones de teclado.
 - **Movimiento reducido:** la regla global de `styles.css` quita el movimiento
   espacial; cada primitiva `tt-*` y `appEnter` conservan un fundido de opacidad.
 

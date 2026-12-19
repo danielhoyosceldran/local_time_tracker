@@ -19,6 +19,7 @@ import { FaviconService } from '../../services/favicon.service';
 import { PomodoroSettingsService } from '../../services/pomodoro-settings.service';
 import { playSound } from '../../shared/sounds';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { RollDigitsDirective } from '../../shared/roll-digits.directive';
 import { TranslationService } from '../../i18n';
 
 type PomodoroPhase = 'work' | 'break';
@@ -47,7 +48,7 @@ interface PomodoroState {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-pomodoro-timer',
   standalone: true,
-  imports: [CommonModule, NgTemplateOutlet, TranslatePipe],
+  imports: [CommonModule, NgTemplateOutlet, TranslatePipe, RollDigitsDirective],
   template: `
     <!-- Two layers of the same face: the base shows shownPhase(); when the
          mode changes, the target face is laid on top and uncovered by a
@@ -128,9 +129,9 @@ interface PomodoroState {
       </div>
 
       <div class="flex-1 flex items-center justify-center">
-        <div class="text-6xl font-extrabold font-mono text-white leading-none">
-          {{ timeFor(p) }}
-        </div>
+        <div class="text-6xl font-extrabold font-mono text-white leading-none"
+          [appRollDigits]="timeFor(p)" tick="down"
+        ></div>
       </div>
 
       <div class="flex justify-center gap-3 mb-1">

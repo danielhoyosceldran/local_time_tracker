@@ -49,9 +49,9 @@ import { RollDigitsDirective } from '../../shared/roll-digits.directive';
           </div>
 
           <!-- Elapsed time -->
-          <div class="text-5xl font-extrabold font-mono tracking-tighter text-orange-500 mb-1">
-            {{ lunchElapsed$ | async }}
-          </div>
+          <div class="text-5xl font-extrabold font-mono tracking-tighter text-orange-500 mb-1"
+            [appRollDigits]="lunchElapsed$ | async" tick="up"
+          ></div>
 
           <!-- Countdown or "over" label -->
           @if ((lunchBreakOver$ | async) === false) {
@@ -85,6 +85,7 @@ import { RollDigitsDirective } from '../../shared/roll-digits.directive';
         <div appEnter class="flex-1 flex flex-col items-center justify-center rounded-xl p-6 mb-4">
           <div class="text-5xl font-extrabold font-mono tracking-tighter text-indigo-600 mb-2"
             [appRollDigits]="runningTime$ | async"
+            tick="up"
             [roll]="rollStart()"
             (rolled)="rollStart.set(false)"
           ></div>

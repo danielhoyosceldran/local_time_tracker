@@ -10,9 +10,13 @@ import { EASE_OUT, prefersReducedMotion } from './enter-motion.directive';
  *   <div [appRollDigits]="time" [roll]="justStarted()" (rolled)="…"></div>
  *
  * The roll plays at most once per element, the first time the text is
- * non-empty while `roll` is true. Later text changes (the timer ticking every
- * second) only swap the characters, with no motion: never animate a value
- * that changes every second.
+ * non-empty while `roll` is true.
+ *
+ * With `tick` set, every later change swaps only the digits that changed with a
+ * short, small slide + fade (no blur, no clip, no stagger): it runs every
+ * second, so it stays quiet. 'up' for a counter that counts up (the new digit
+ * rises from below), 'down' for a countdown (it drops from above). Without
+ * `tick`, later changes swap the characters with no motion.
  *
  * Only call for it after a pointer action on the control itself: keyboard
  * shortcuts and changes from another tab or device stay instant.
@@ -27,12 +31,16 @@ export class RollDigitsDirective {
   readonly roll = input(false);
   /** 'below': digits rise into place (start). 'above': they drop in (a recorded total). */
   readonly rollFrom = input<'below' | 'above'>('below');
+  /** Animate each change of a digit (see above). */
+  readonly tick = input<'up' | 'down' | null>(null);
   /** Emitted once, right after the roll starts. */
   readonly rolled = output<void>();
 
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private chars: HTMLSpanElement[] = [];
   private played = false;
+  /** True while the entry roll plays, so a tick doesn't cut into it. */
+  private rolling = false;
 
   constructor() {
     effect(() => {
@@ -52,8 +60,11 @@ export class RollDigitsDirective {
       });
       this.el.replaceChildren(...this.chars);
     } else {
+      const tick = this.tick();
       this.chars.forEach((span, i) => {
-        if (span.textContent !== text[i]) span.textContent = text[i];
+        if (span.textContent === text[i]) return;
+        span.textContent = text[i];
+        if (tick && !this.rolling && /\d/.test(text[i])) this.tickDigit(span, tick);
       });
     }
 
@@ -92,12 +103,27 @@ export class RollDigitsDirective {
       });
     });
 
-    const clear = () => (this.el.style.clipPath = '');
+    this.rolling = true;
+    const clear = () => {
+      this.el.style.clipPath = '';
+      this.rolling = false;
+    };
     if (last) {
       (last as Animation).onfinish = clear;
       (last as Animation).oncancel = clear;
     } else {
       clear();
     }
+  }
+
+  private tickDigit(span: HTMLSpanElement, dir: 'up' | 'down'): void {
+    if (typeof span.animate !== 'function') return;
+    const frames: Keyframe[] = prefersReducedMotion()
+      ? [{ opacity: 0.4 }, { opacity: 1 }]
+      : [
+          { opacity: 0, transform: `translateY(${dir === 'up' ? '30%' : '-30%'})` },
+          { opacity: 1, transform: 'none' },
+        ];
+    span.animate(frames, { duration: 180, easing: EASE_OUT });
   }
 }

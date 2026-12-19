@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Tu 2026 en horas (datos inventados)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 24px 64px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f1f5f9; color: #1e293b;
+  }
+  header.page { max-width: 1180px; margin: 0 auto 28px; }
+  header.page h1 { margin: 0 0 6px; font-size: 22px; }
+  header.page p { margin: 0; color: #64748b; font-size: 14px; max-width: 760px; line-height: 1.5; }
+  .grid {
+    max-width: 1180px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(auto-fill, 360px); gap: 24px; justify-content: center;
+  }
+  .card {
+    width: 360px; height: 640px; border-radius: 22px; padding: 26px 24px;
+    background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 6px 20px rgba(15,23,42,.06);
+    display: flex; flex-direction: column; position: relative; overflow: hidden;
+  }
+  .progress { display: flex; gap: 4px; margin-bottom: 22px; }
+  .progress span { flex: 1; height: 3px; border-radius: 2px; background: #e2e8f0; }
+  .progress span.on { background: #f97316; }
+  .kicker { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #f97316; font-weight: 700; }
+  h2 { margin: 6px 0 18px; font-size: 24px; line-height: 1.2; }
+  .big { font-size: 72px; font-weight: 800; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 22px; font-weight: 600; color: #64748b; letter-spacing: 0; }
+  .sub { color: #475569; font-size: 15px; line-height: 1.5; }
+  .muted { color: #94a3b8; font-size: 12px; line-height: 1.45; }
+  .spacer { flex: 1; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px; }
+  .stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: #64748b; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .row b { font-variant-numeric: tabular-nums; }
+  .note { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px dashed #cbd5e1; font-size: 12px; color: #64748b; line-height: 1.45; }
+
+  /* Portada */
+  .cover { background: linear-gradient(160deg, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%); border-color: #fed7aa; }
+  .cover .year { font-size: 120px; font-weight: 900; color: #ea580c; line-height: .9; letter-spacing: -.04em; }
+
+  /* Meses */
+  .months { display: flex; align-items: flex-end; gap: 6px; height: 220px; margin-top: 8px; }
+  .months div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .months i { display: block; width: 100%; border-radius: 6px 6px 3px 3px; background: #fdba74; }
+  .months i.max { background: #ea580c; }
+  .months i.min { background: #cbd5e1; }
+  .months em { font-style: normal; font-size: 10px; color: #64748b; margin-top: 6px; }
+
+  /* Mapa de calor */
+  .heat { display: grid; grid-template-columns: 28px repeat(16, 1fr); gap: 3px; font-size: 10px; color: #64748b; }
+  .heat .c { aspect-ratio: 1; border-radius: 3px; }
+  .heat .lbl { display: flex; align-items: center; }
+  .heat .hr { text-align: center; }
+  .legend { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 11px; color: #64748b; }
+  .legend .c { width: 12px; height: 12px; border-radius: 3px; }
+
+  /* Balance */
+  .bar2 { margin: 6px 0 14px; }
+  .bar2 .lab { display: flex; justify-content: space-between; font-size: 13px; color: #475569; margin-bottom: 5px; }
+  .bar2 .track { height: 14px; border-radius: 7px; background: #f1f5f9; overflow: hidden; }
+  .bar2 .fill { height: 100%; border-radius: 7px; }
+
+  /* Tareas */
+  .task { margin-bottom: 12px; }
+  .task .lab { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px; }
+  .task .track { height: 10px; border-radius: 5px; background: #f1f5f9; }
+  .task .fill { height: 100%; border-radius: 5px; background: #fb923c; }
+  .tag { font-size: 10px; font-weight: 700; color: #0f766e; background: #ccfbf1; border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+
+  /* Arquetipo */
+  .arch { background: linear-gradient(170deg, #1e293b 0%, #0f172a 100%); color: #f8fafc; border-color: #0f172a; }
+  .arch .kicker { color: #fdba74; }
+  .arch .sub { color: #cbd5e1; }
+  .arch .progress span { background: #334155; }
+  .arch .progress span.on { background: #fb923c; }
+  .sun { width: 110px; height: 110px; margin: 8px 0 18px; }
+  .traits { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .traits span { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: #334155; color: #e2e8f0; }
+  .btns { display: flex; gap: 10px; }
+  .btn { flex: 1; text-align: center; padding: 11px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+  .btn.primary { background: #f97316; color: #fff; }
+  .btn.ghost { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+
+  /* Imagen compartible */
+  .share-wrap { width: 360px; }
+  .share-wrap h3 { font-size: 13px; color: #64748b; margin: 0 0 8px; font-weight: 600; }
+  .share {
+    width: 360px; height: 640px; border-radius: 22px; padding: 34px 28px;
+    background: linear-gradient(165deg, #f97316 0%, #ea580c 50%, #9a3412 100%);
+    color: #fff; display: flex; flex-direction: column;
+  }
+  .share .yr { font-size: 15px; font-weight: 700; opacity: .85; letter-spacing: .06em; text-transform: uppercase; }
+  .share .name { font-size: 40px; font-weight: 900; line-height: 1.05; margin: 10px 0 6px; }
+  .share .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto; }
+  .share .grid4 div { background: rgba(255,255,255,.14); border-radius: 16px; padding: 14px; }
+  .share .grid4 b { display: block; font-size: 30px; font-variant-numeric: tabular-nums; }
+  .share .grid4 span { font-size: 12px; opacity: .85; }
+  .share .foot { margin-top: 18px; font-size: 11px; opacity: .75; }
+</style>
+</head>
+<body>
+
+<header class="page">
+  <h1>Mockup del Wrapped — «Tu 2026 en horas»</h1>
+  <p>Datos <strong>inventados</strong> de una persona que ficha desde enero. En la app sería una historia a
+  pantalla completa con una tarjeta tras otra; aquí se ven todas a la vez y sin animaciones. Corresponde al
+  plan <code>002-year-wrapped.md</code> (las 10 tarjetas de §3.2 y la imagen para compartir de §3.3).</p>
+</header>
+
+<main class="grid">
+
+  <!-- 1. Portada -->
+  <section class="card cover">
+    <div class="progress"><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="kicker">Tu resumen del año</div>
+    <div class="spacer"></div>
+    <div class="year">2026</div>
+    <h2 style="font-size:30px;margin-top:14px">Tu año<br>en horas</h2>
+    <p class="sub">Un repaso a cómo, cuándo y cuánto has trabajado (y descansado) este año.</p>
+    <div class="spacer"></div>
+    <p class="muted">Toca a la derecha para avanzar · Esc para cerrar</p>
+  </section>
+
+  <!-- 2. Horas totales -->
+  <section class="card">
+    <div class="progress"><span class="on"></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="kicker">Volumen</div>
+    <h2>Este año has fichado</h2>
+    <div class="big">1.642 <small>h</small></div>
+    <p class="sub" style="margin-top:12px">Son unas <b>205 jornadas</b> de 8 horas, o <b>41 semanas</b> de 40 horas.</p>
+    <div class="spacer"></div>
+    <div class="stats">
+      <div class="stat"><b>214</b><span>días trabajados</span></div>
+      <div class="stat"><b>7 h 40 min</b><span>de media por día trabajado</span></div>
+      <div class="stat"><b>2 ene</b><span>primer fichaje · 08:03</span></div>
+      <div class="stat"><b>23 dic</b><span>último fichaje · 14:10</span></div>
+    </div>
+  </section>
+
+  <!-- 3. Mes a mes -->
+  <section class="card">
+    <div class="progress"><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="kicker">Mes a mes</div>
+    <h2>Octubre fue tu mes más intenso</h2>
+    <div class="months" id="months"></div>
+    <div class="spacer"></div>
+    <div class="row"><span>Mes más intenso</span><b>Octubre · 171 h</b></div>
+    <div class="row"><span>Mes más tranquilo</span><b>Agosto · 42 h</b></div>
+  </section>
+
+  <!-- 4. Ritmo -->
+  <section class="card">
+    <div class="progress"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="kicker">Tu ritmo</div>
+    <h2>Un día normal para ti</h2>
+    <div class="stats">
+      <div class="stat"><b>07:52</b><span>entrada habitual</span></div>
+      <div class="stat"><b>16:48</b><span>salida habitual</span></div>
+    </div>
+    <p class="sub" style="margin-top:20px">Tu día fuerte es el <b>martes</b>: 8 h 05 min de media.</p>
+    <div class="spacer"></div>
+    <div class="row"><span>Madrugón del año</span><b>06:12 · 3 mar</b></div>
+    <div class="row"><span>Salida más tardía</span><b>22:41 · 14 oct</b></div>
+    <div class="row"><span>Intervalos por día</span><b>2,4 de media</b></div>
+  </section>
+
+  <!-- 5. Mapa de calor -->
+  <section class="card">
+    <div class="progress"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="kicker">Tu semana tipo</div>
+    <h2>Cuándo sueles estar trabajando</h2>
+    <div class="heat" id="heat"></div>
+    <div class="legend">Menos
+      <span class="c" style="background:#f1f5f9"></span>
+      <span class="c" style="background:#fed7aa"></span>
+      <span class="c" style="background:#fdba74"></span>
+      <span class="c" style="background:#fb923c"></span>
+      <span class="c" style="background:#ea580c"></span> Más
+    </div>
+    <div class="spacer"></div>
+    <p class="sub">Tu franja más ocupada: <b>martes de 9:00 a 10:00</b>.</p>
+    <p class="muted">De 6:00 a 22:00. Horas trabajadas en cada franja a lo largo del año.</p>
+  </section>
+
+  <!-- 6. Récords -->
+  <section class="card">
+    <div class="progress"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span><span></span><span></span></div>
+    <div class="kicker">Récords</div>
+    <h2>Tus marcas del año</h2>
+    <div class="big" style="font-size:64px">38 <small>días</small></div>
+    <p class="sub" style="margin-top:8px">La racha más larga de laborables seguidos fichando, del <b>8 sep</b> al <b>30 oct</b>.</p>
+    <p class="muted">Los festivos, las vacaciones y las ausencias no cortan la racha.</p>
+    <div class="spacer"></div>
+    <div class="row"><span>Día récord</span><b>11 h 20 min · 14 oct</b></div>
+    <div class="row"><span>Semana récord</span><b>46 h 30 min · 12–18 oct</b></div>
+    <div class="row"><span>Sesión más larga sin parar</span><b>5 h 47 min</b></div>
+  </section>
+
+  <!-- 7. Balance -->
+  <section class="card">
+    <div class="progress"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span><span></span></div>
+    <div class="kicker">Balance</div>
+    <h2>Lo esperado y lo trabajado</h2>
+    <div class="bar2">
+      <div class="lab"><span>Esperado</span><b>1.616 h</b></div>
+      <div class="track"><div class="fill" style="width:98.4%;background:#cbd5e1"></div></div>
+    </div>
+    <div class="bar2">
+      <div class="lab"><span>Trabajado</span><b>1.642 h</b></div>
+      <div class="track"><div class="fill" style="width:100%;background:#f97316"></div></div>
+    </div>
+    <div class="big" style="font-size:56px;margin-top:6px">+26 <small>h</small></div>
+    <p class="sub">de balance en el año</p>
+    <div class="spacer"></div>
+    <div class="row"><span>Semanas con el objetivo cumplido</span><b>39 de 47 · 83 %</b></div>
+    <div class="row"><span>Días en fin de semana o festivo</span><b>6 · 14 h</b></div>
+    <p class="muted" style="margin-top:8px">Calculado con tu jornada actual (8 h, L–V). Si cambió durante el año, la cifra es aproximada.</p>
+  </section>
+
+  <!-- 8. Desconexión -->
+  <section class="card">
+    <div class="progress"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span></div>
+    <div class="kicker">Desconexión</div>
+    <h2>También supiste parar</h2>
+    <div class="big" style="font-size:64px">23 <small>de 25 días</small></div>
+    <p class="sub" style="margin-top:8px">de vacaciones disfrutados. Agosto fue tu mes favorito para descansar (15 días).</p>
+    <div class="spacer"></div>
+    <div class="row"><span>Descanso más largo</span><b>17 días · 1–17 ago</b></div>
+    <div class="row"><span>Festivos en laborable</span><b>12</b></div>
+    <div class="row"><span>Te quedan para 2027</span><b>2 días · hasta el 28 feb</b></div>
+    <div class="note">Ausencias: 3 días. Solo lo ves tú; nunca sale en la imagen para compartir. Se puede ocultar en ajustes.</div>
+  </section>
+
+  <!-- 9. Tareas -->
+  <section class="card">
+    <div class="progress"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span></div>
+    <div class="kicker">Tus tareas</div>
+    <h2>En qué se te fue el tiempo</h2>
+    <div class="task"><div class="lab"><span>Proyecto Atlas</span><b>512 h</b></div><div class="track"><div class="fill" style="width:100%"></div></div></div>
+    <div class="task"><div class="lab"><span>Reuniones</span><b>238 h</b></div><div class="track"><div class="fill" style="width:46.5%"></div></div></div>
+    <div class="task"><div class="lab"><span>Soporte</span><b>196 h</b></div><div class="track"><div class="fill" style="width:38.3%"></div></div></div>
+    <div class="task"><div class="lab"><span>Migración API <span class="tag">NUEVA</span></span><b>154 h</b></div><div class="track"><div class="fill" style="width:30.1%"></div></div></div>
+    <div class="task"><div class="lab"><span>Formación</span><b>61 h</b></div><div class="track"><div class="fill" style="width:11.9%"></div></div></div>
+    <div class="spacer"></div>
+    <div class="row"><span>Fichajes con título</span><b>72 %</b></div>
+    <div class="row"><span>Dispositivos</span><b>3 · casi siempre Equipo-A3F9</b></div>
+    <div class="row"><span>Aniversario en la empresa</span><b>5 años · 12 may</b></div>
+  </section>
+
+  <!-- 10. Arquetipo -->
+  <section class="card arch">
+    <div class="progress"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span></div>
+    <div class="kicker">Tu año, en una palabra</div>
+    <svg class="sun" viewBox="0 0 110 110" aria-hidden="true">
+      <clipPath id="horizon"><rect x="0" y="0" width="110" height="70"/></clipPath>
+      <circle cx="55" cy="70" r="26" fill="#fb923c" clip-path="url(#horizon)"/>
+      <g stroke="#fdba74" stroke-width="5" stroke-linecap="round">
+        <line x1="55" y1="22" x2="55" y2="34"/><line x1="21" y1="36" x2="29" y2="44"/>
+        <line x1="89" y1="36" x2="81" y2="44"/><line x1="8" y1="66" x2="20" y2="66"/>
+        <line x1="102" y1="66" x2="90" y2="66"/>
+      </g>
+      <line x1="6" y1="72" x2="104" y2="72" stroke="#fdba74" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <h2 style="font-size:34px;margin:0 0 10px">Madrugador/a</h2>
+    <p class="sub">Entras de media a las <b>07:52</b>. Cuando la mayoría se pone en marcha, tú ya llevas un rato.</p>
+    <div class="traits"><span>Racha de 38 días</span><span>Martes a tope</span><span>Octubre récord</span></div>
+    <div class="spacer"></div>
+    <div class="btns"><div class="btn primary">Compartir imagen</div><div class="btn ghost">Cerrar</div></div>
+  </section>
+
+  <!-- Imagen para compartir (PNG 1080×1920, aquí a escala) -->
+  <div class="share-wrap">
+    <h3>Imagen para compartir (PNG 1080×1920, a escala)</h3>
+    <div class="share">
+      <div class="yr">Mi 2026 en horas</div>
+      <div class="name">Madrugador/a</div>
+      <div style="font-size:15px;opacity:.9">Entrada habitual a las 07:52</div>
+      <div class="grid4">
+        <div><b>1.642 h</b><span>fichadas</span></div>
+        <div><b>214</b><span>días trabajados</span></div>
+        <div><b>38 días</b><span>de racha</span></div>
+        <div><b>Octubre</b><span>mes récord</span></div>
+      </div>
+      <div class="foot">Sin tareas, ausencias ni dispositivos.</div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  // Horas por mes (inventadas; suman 1.642 h)
+  const months = [['E',148],['F',141],['M',162],['A',128],['M',155],['J',150],['J',118],['A',42],['S',158],['O',171],['N',160],['D',109]];
+  const maxM = 171;
+  document.getElementById('months').innerHTML = months.map(([l, h]) =>
+    `<div><i class="${h === 171 ? 'max' : h === 42 ? 'min' : ''}" style="height:${(h / maxM * 100).toFixed(1)}%" title="${h} h"></i><em>${l}</em></div>`
+  ).join('');
+
+  // Mapa de calor: 7 días × 16 horas (6–21), patrón de madrugador/a, pico el martes a las 9
+  const days = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  const base = h => h < 7 ? 0.05 : h === 7 ? 0.55 : h <= 12 ? 0.9 : h === 13 ? 0.45 : h <= 15 ? 0.8 : h === 16 ? 0.5 : h === 17 ? 0.15 : h <= 19 ? 0.05 : 0.02;
+  const dayMul = [0.95, 1.05, 0.95, 0.95, 0.75, 0.04, 0.02];
+  const shades = ['#f1f5f9', '#fed7aa', '#fdba74', '#fb923c', '#ea580c'];
+  let html = '<div></div>';
+  for (let h = 6; h < 22; h++) html += `<div class="hr">${h % 3 === 0 ? h : ''}</div>`;
+  days.forEach((d, i) => {
+    html += `<div class="lbl">${d}</div>`;
+    for (let h = 6; h < 22; h++) {
+      let v = base(h) * dayMul[i];
+      if (i === 1 && h === 9) v = 1;
+      const s = v < 0.08 ? 0 : v < 0.35 ? 1 : v < 0.6 ? 2 : v < 0.88 ? 3 : 4;
+      html += `<div class="c" style="background:${shades[s]}"></div>`;
+    }
+  });
+  document.getElementById('heat').innerHTML = html;
+</script>
+</body>
+</html>
