@@ -232,6 +232,10 @@ html, body {
 /* Clip while any face moves: an entering face alone must not show outside the tile either. */
 .tt-slide-clip:has(> .tt-slide-in-next, > .tt-slide-in-prev, > .tt-slide-out-next, > .tt-slide-out-prev) { overflow: clip; }
 
+/* Segmented control whose active state is a clipped copy (pomodoro modes):
+   the clip slides across like something moving on screen. */
+.tt-seg-clip { transition: clip-path 250ms var(--ease-in-out); }
+
 /* Reduced motion: opacity only, no scaling. */
 @media (prefers-reduced-motion: reduce) {
   .tt-backdrop, .tt-modal, .tt-popover, .tt-celebrate-badge { animation: tt-fade-in 150ms ease-out !important; }
@@ -241,6 +245,7 @@ html, body {
   .tt-leave.tt-banner-top, .tt-leave.tt-banner-bottom { animation: tt-fade-out 150ms ease-out forwards !important; }
   .tt-slide-in-next, .tt-slide-in-prev { animation: tt-fade-in 150ms ease-out !important; }
   .tt-slide-out-next, .tt-slide-out-prev { animation: tt-fade-out 150ms ease-out forwards !important; }
+  .tt-seg-clip { transition: none; }
 }
 
 /* Read-only instance (WriteActionDirective): data-changing controls look

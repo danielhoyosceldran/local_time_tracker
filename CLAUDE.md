@@ -201,8 +201,9 @@ conjunto de utilidades Tailwind que usa la app. Si usas clases estándar
 
 ## Animaciones
 
-Sin librería de animación: Tailwind + CSS + Web Animations API. Reutiliza esto en
-vez de inventar curvas o duraciones nuevas:
+Tailwind + CSS + Web Animations API; la librería `motion` solo para lo que CSS no
+resuelve bien (hoy, la máscara circular del pomodoro). Reutiliza esto en vez de
+inventar curvas o duraciones nuevas:
 
 - **Curvas** (tokens en [src/styles.css](src/styles.css), en Tailwind como
   `ease-out` / `ease-in-out` / `ease-drawer`): entrar/salir y pulsar →
@@ -227,6 +228,12 @@ vez de inventar curvas o duraciones nuevas:
   `tt-slide-clip` en la tarjeta (ver `toggleTimerPanel()` en `dashboard.ts`). Un
   clic durante el deslizamiento espera a que acabe. Solo al hacer clic: el atajo de
   teclado cambia de cara al instante.
+- **Modos del pomodoro** (trabajo ⇄ descanso): la cara nueva se monta encima y
+  un círculo que crece desde el botón pulsado la descubre (`clip-path`, Motion,
+  400 ms `--ease-out`; ver `transitionTo()` en `pomodoro-timer.ts`). Volver a
+  cambiar a mitad encoge o re-crece el círculo desde su radio actual. El selector
+  es una copia "activa" recortada (`tt-seg-clip`, 250 ms `--ease-in-out`). Con
+  teclado es instantáneo; con movimiento reducido, fundido.
 - **Cambios de estado** (contenido que sustituye a otro): directiva `appEnter`
   ([enter-motion.directive.ts](src/app/shared/enter-motion.directive.ts),
   presets `swap`/`fade`/`reveal`/`pop`). No se ejecuta en la carga inicial ni si
