@@ -140,8 +140,11 @@ export class RollDigitsDirective {
       ghost.textContent = ch;
 
       // The slot keeps the digit's own box (and baseline) and clips the strip.
-      span.style.position = 'relative';
-      span.style.clipPath = 'inset(0 -0.2em)';
+      // Paint containment, not clip-path: a clip-path hides the strip but it
+      // still counts as overflow, so the card would show a scrollbar mid-roll.
+      // The padding/negative margin pair gives the glyph room at the sides
+      // without moving anything.
+      Object.assign(span.style, { position: 'relative', contain: 'paint', padding: '0 0.2em', margin: '0 -0.2em' });
       span.replaceChildren(ghost, strip);
 
       const end = `translateY(-${((lines.length - 1) / lines.length) * 100}%)`;
@@ -168,8 +171,7 @@ export class RollDigitsDirective {
     this.rollAnims = [];
     const shown = this.chars.map(span => {
       const digit = span.querySelector('span[style*="hidden"]')?.textContent;
-      span.style.position = '';
-      span.style.clipPath = '';
+      Object.assign(span.style, { position: '', contain: '', padding: '', margin: '' });
       span.getAnimations().forEach(a => a.cancel());
       span.textContent = digit ?? span.textContent;
       return span.textContent;
