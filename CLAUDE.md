@@ -206,8 +206,10 @@ vez de inventar curvas o duraciones nuevas:
 
 - **Curvas** (tokens en [src/styles.css](src/styles.css), en Tailwind como
   `ease-out` / `ease-in-out` / `ease-drawer`): entrar/salir y pulsar →
-  `--ease-out`; mover por pantalla → `--ease-in-out`; cajones → `--ease-drawer`.
-  Hover/color: la curva por defecto de Tailwind. Nada de `ease-in` ni de
+  `--ease-out`; mover por pantalla → `--ease-in-out`; cajones → `--ease-drawer`;
+  rebote juguetón en hover (solo al entrar, nunca al salir) → `--ease-bounce`
+  (`ease-bounce`, barras del progreso semanal). Hover/color: la curva por
+  defecto de Tailwind. Nada de `ease-in` ni de
   `transition-all` (usa `transition`, `transition-colors`, `transition-transform`).
 - **Duraciones:** UI < 300 ms (pulsar ~150, popover/modal 150–200, salida más
   corta que la entrada). Pulsar: `active:scale-95` en botones pequeños,

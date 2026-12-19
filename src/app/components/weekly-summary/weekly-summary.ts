@@ -41,11 +41,20 @@ import { TranslationService } from '../../i18n';
         <div class="flex-1 flex flex-col justify-end mt-2">
           <div class="grid grid-cols-7 gap-1 items-end" style="height:48px;">
             @for (h of dailyHours(); track $index) {
-              <!-- Scaled, not resized: the bars re-render every second while a timer runs. -->
-              <div
-                class="w-full h-full bg-emerald-400 rounded-t-sm origin-bottom transition-transform duration-300 ease-out"
-                [style.transform]="'scaleY(' + getBarScale(h) + ')'"
-              ></div>
+              <div class="bar-col relative h-full">
+                <!-- Hover: the bar springs up and settles back to its real
+                     height (its height is data), and its hours pop above. -->
+                <div class="bar-wobble w-full h-full origin-bottom">
+                  <!-- Scaled, not resized: the bars re-render every second while a timer runs. -->
+                  <div
+                    class="bar w-full h-full bg-emerald-400 rounded-t-sm origin-bottom transition-transform duration-300 ease-out"
+                    [style.transform]="'scaleY(' + getBarScale(h) + ')'"
+                  ></div>
+                </div>
+                <div class="bar-tip absolute bottom-full left-1/2 mb-1 px-1.5 py-0.5 rounded-md bg-slate-800 text-white text-[10px] font-mono font-semibold whitespace-nowrap pointer-events-none">
+                  {{ formatHoursToTime(h) }}
+                </div>
+              </div>
             }
           </div>
           <div class="grid grid-cols-7 gap-1 mt-0.5">
@@ -81,6 +90,40 @@ import { TranslationService } from '../../i18n';
       </div>
     </div>
   `,
+  styles: [`
+    /* Hidden tip sits a little low and small; it leaves fast, without bounce. */
+    .bar-tip {
+      opacity: 0;
+      transform: translate(-50%, 4px) scale(0.9);
+      transform-origin: bottom center;
+      transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+    }
+    /* Springs up past its height and settles back on it, once per hover. */
+    @keyframes bar-boing {
+      0%   { transform: scaleY(1);    animation-timing-function: var(--ease-out); }
+      35%  { transform: scaleY(1.14); animation-timing-function: var(--ease-in-out); }
+      70%  { transform: scaleY(0.97); animation-timing-function: var(--ease-out); }
+      100% { transform: scaleY(1); }
+    }
+    .bar { transition-property: transform, background-color; }
+
+    /* Only real pointers: a tap on touch would leave the hover stuck. */
+    @media (hover: hover) and (pointer: fine) {
+      .bar-col:hover .bar-wobble { animation: bar-boing 380ms; }
+      .bar-col:hover .bar { background-color: rgb(16 185 129); } /* emerald-500 */
+      .bar-col:hover .bar-tip {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+        transition: opacity 150ms var(--ease-out), transform 250ms var(--ease-bounce);
+      }
+    }
+
+    /* Reduced motion: the tip only fades in; nothing widens or springs. */
+    @media (prefers-reduced-motion: reduce) {
+      .bar-tip, .bar-col:hover .bar-tip { transform: translate(-50%, 0); }
+      .bar-col:hover .bar-wobble { animation: none; }
+    }
+  `],
 })
 export class WeeklySummaryComponent {
   private timeEntryService = inject(TimeEntryService);

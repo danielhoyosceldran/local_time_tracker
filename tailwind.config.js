@@ -12,6 +12,7 @@ module.exports = {
         out: 'var(--ease-out)',
         'in-out': 'var(--ease-in-out)',
         drawer: 'var(--ease-drawer)',
+        bounce: 'var(--ease-bounce)',
       },
     },
   },
