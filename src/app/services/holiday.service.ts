@@ -63,6 +63,11 @@ export class HolidayService {
     this.save({ ...current, byYear: { ...(current.byYear ?? {}), [String(year)]: Math.round(days * 2) / 2 } });
   }
 
+  /** Current vacation allowance config. */
+  get(): HolidayData {
+    return this._holidays$$.getValue();
+  }
+
   reloadFromStorage(): void {
     this._holidays$$.next(this.load());
   }

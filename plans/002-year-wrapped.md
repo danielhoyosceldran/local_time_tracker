@@ -1,6 +1,9 @@
 # 002 — "Tu año en horas": Wrapped personalizado del año
 
-- **Estado**: TODO (plan, sin código)
+- **Estado**: Implementado (fases 1–4 y tarjetas 1–10). Pendiente: imagen para
+  compartir (§3.3) y enlace desde Ajustes. Decisiones del product owner que
+  cambian el plan: ventana del 20-dic al 10-ene, se calcula una sola vez y se
+  guarda en `wrapped_YYYY`, y el botón va junto a la campana de novedades.
 - **Commit base**: ea1b3d2
 - **Fecha**: 2026-12-19
 - **Ventana de uso**: del 15-dic al 31-ene (el Wrapped de 2026 se puede abrir ya,

@@ -12,6 +12,7 @@ import { SettingsDraftService } from './settings-draft.service';
 import { TranslationService } from '../i18n';
 import { ThemeService } from './theme.service';
 import { WorkAlertsService } from './work-alerts.service';
+import { WrappedService } from './wrapped.service';
 
 /**
  * Reloads every service's in-memory state from localStorage. Used after an
@@ -33,6 +34,7 @@ export class DataRefreshService {
   private translation = inject(TranslationService);
   private theme = inject(ThemeService);
   private workAlerts = inject(WorkAlertsService);
+  private wrapped = inject(WrappedService);
 
   async refreshAll(): Promise<void> {
     this.translation.reloadFromStorage();
@@ -46,6 +48,7 @@ export class DataRefreshService {
     this.absences.reloadFromStorage();
     this.calendar.reloadFromStorage();
     this.time.reloadFromStorage();
+    this.wrapped.reloadFromStorage();
     await this.draft.load();
   }
 }

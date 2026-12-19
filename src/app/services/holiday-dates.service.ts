@@ -121,6 +121,11 @@ export class HolidayDatesService {
     return this.union(this._store$$.getValue());
   }
 
+  /** Vacation and public holiday dates, kept apart. */
+  getStore(): Readonly<HolidayStore> {
+    return this._store$$.getValue();
+  }
+
   getPersonalCount(): number {
     return this._store$$.getValue().personal.length;
   }

@@ -1,5 +1,6 @@
 @import '@fontsource-variable/inter/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
+@import './app/components/wrapped-modal/wrapped-modal.css';
 
 @tailwind base;
 @tailwind components;
@@ -368,6 +369,8 @@ html.dark .hover\:text-slate-800:hover { color: var(--tt-text) !important; }
 
 /* Accent text — bump slightly so they read on dark surfaces */
 html.dark .text-indigo-600   { color: #a5b4fc !important; }
+html.dark .text-orange-600   { color: #fb923c !important; }
+html.dark .hover\:text-orange-700:hover { color: #fdba74 !important; }
 html.dark .text-indigo-700   { color: #c7d2fe !important; }
 html.dark .hover\:text-indigo-700:hover { color: #c7d2fe !important; }
 

@@ -868,6 +868,10 @@ export class TimeEntryService implements OnDestroy {
     for (const key of KNOWN_STORAGE_KEYS) {
       localStorage.removeItem(key);
     }
+    // Year summaries (`wrapped_YYYY`) were computed from the data just erased.
+    for (const key of Object.keys(localStorage)) {
+      if (/^wrapped_\d{4}$/.test(key)) localStorage.removeItem(key);
+    }
   }
 }
 

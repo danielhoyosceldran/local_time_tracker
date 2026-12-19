@@ -42,7 +42,8 @@ del gráfico (`monthlyChart.period`), el seguimiento de release notes
 
 **Claves locales del dispositivo (nunca en backup ni en la nube):** `tt.deviceId`,
 `tt.lastExportAt` (fecha del último export, para el aviso de backup),
-`tt.alerts.fired` (avisos de jornada ya mostrados hoy) y todo
+`tt.alerts.fired` (avisos de jornada ya mostrados hoy), el resumen del año
+`wrapped_YYYY` y `tt.wrapped.autoShown` (ver "Resumen del año"), y todo
 `tt.cloud.*` (config del proyecto, sesión, outbox, filas rechazadas, backup de
 cambios descartados al perder el mutex, cursores, sombra y dueño de la caché). `timeTrackerPomodoroState` sí va en el backup, pero no a la
 nube (es estado en ejecución).
@@ -191,6 +192,28 @@ un día completo o N horas, no gasta vacaciones). No recalcules a mano con
 [vacation-balance.ts](src/app/utils/vacation-balance.ts)): un año sin valor propio hereda el
 anterior más cercano; editar un año no toca los previos. Lo que sobra de un año pasa al
 siguiente hasta fin de febrero (enero-febrero gastan primero lo arrastrado; no se encadena).
+
+## Resumen del año (wrapped)
+
+Del **20 de diciembre al 10 de enero** se ofrece el resumen del año (el día de
+inicio es `WRAPPED_START_DAY` en `utils/wrapped.ts`)
+([WrappedService](src/app/services/wrapped.service.ts), cálculo puro y testeado en
+[utils/wrapped.ts](src/app/utils/wrapped.ts), modal en
+[wrapped-modal/](src/app/components/wrapped-modal/)).
+
+- Se calcula **una sola vez** (primer arranque del periodo con ≥ 20 días
+  trabajados, con datos hasta el día anterior) y se guarda en `wrapped_YYYY`.
+  Las cargas siguientes lo leen tal cual: no se recalcula aunque cambien los
+  fichajes. Es caché del dispositivo: no va en backup ni en la nube; el reset la
+  borra y un cambio de cuenta (`owner`) la invalida.
+- Se abre solo **la primera vez** (`tt.wrapped.autoShown` = año) y antes que las
+  release notes (`WrappedService.deciding()`); después, con el botón de la barra.
+- Se guarda en datos neutros (números, fechas ISO, minutos del día): el idioma y
+  el formato 12h/24h se aplican al mostrarlo.
+- `?wrapped` (o `?wrapped=2025`) lo previsualiza en cualquier fecha, sin mínimo
+  de días y sin guardar nada.
+- Estilos en `wrapped-modal.css` (global, clases `wr-*`): como estilos del
+  componente superaba el presupuesto de 4 kB.
 
 ## Tema oscuro
 
