@@ -215,6 +215,22 @@ html, body {
 .tt-leave.tt-banner-top { animation: tt-drop-out 150ms var(--ease-out) forwards; }
 .tt-leave.tt-banner-bottom { animation: tt-rise-out 150ms var(--ease-out) forwards; }
 
+/* Two-mode tile (timer ⇄ add interval): the faces sit side by side, timer on
+   the left, and slide together. "next" = to the right-hand face, "prev" = back.
+     tile: class="tt-slide-clip"
+     faces: [animate.enter]="'tt-slide-in-' + dir"  [animate.leave]="'tt-slide-out-' + dir"
+   280ms = SLIDE_MS in dashboard.ts. */
+@keyframes tt-slide-in-next { from { transform: translateX(100%); opacity: 0.4; } }
+@keyframes tt-slide-in-prev { from { transform: translateX(-100%); opacity: 0.4; } }
+@keyframes tt-slide-out-next { to { transform: translateX(-100%); opacity: 0.4; } }
+@keyframes tt-slide-out-prev { to { transform: translateX(100%); opacity: 0.4; } }
+.tt-slide-in-next { animation: tt-slide-in-next 280ms var(--ease-in-out); }
+.tt-slide-in-prev { animation: tt-slide-in-prev 280ms var(--ease-in-out); }
+.tt-slide-out-next, .tt-slide-out-prev { position: absolute; inset: 0; pointer-events: none; }
+.tt-slide-out-next { animation: tt-slide-out-next 280ms var(--ease-in-out) forwards; }
+.tt-slide-out-prev { animation: tt-slide-out-prev 280ms var(--ease-in-out) forwards; }
+.tt-slide-clip:has(> .tt-slide-out-next, > .tt-slide-out-prev) { overflow: clip; }
+
 /* Reduced motion: opacity only, no scaling. */
 @media (prefers-reduced-motion: reduce) {
   .tt-backdrop, .tt-modal, .tt-popover, .tt-celebrate-badge { animation: tt-fade-in 150ms ease-out !important; }
@@ -222,6 +238,8 @@ html, body {
   .tt-leave .tt-modal, .tt-leave .tt-popover { animation: none !important; }
   .tt-banner-top, .tt-banner-bottom { animation: tt-fade-in 150ms ease-out !important; }
   .tt-leave.tt-banner-top, .tt-leave.tt-banner-bottom { animation: tt-fade-out 150ms ease-out forwards !important; }
+  .tt-slide-in-next, .tt-slide-in-prev { animation: tt-fade-in 150ms ease-out !important; }
+  .tt-slide-out-next, .tt-slide-out-prev { animation: tt-fade-out 150ms ease-out forwards !important; }
 }
 
 /* Read-only instance (WriteActionDirective): data-changing controls look

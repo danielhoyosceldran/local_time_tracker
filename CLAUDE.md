@@ -221,6 +221,12 @@ vez de inventar curvas o duraciones nuevas:
   salida, `animate.leave="tt-leave"` **en el nodo que se elimina**: la raíz del
   `@if` o el host del componente en la plantilla del padre (Angular solo anima
   la salida del nodo raíz eliminado, no de sus descendientes).
+- **Tarjeta de dos modos** (timer ⇄ añadir intervalo): las caras se deslizan en
+  horizontal como dos páginas contiguas (timer a la izquierda), 280 ms con
+  `--ease-in-out`, clases `tt-slide-in-next|prev` / `tt-slide-out-next|prev` y
+  `tt-slide-clip` en la tarjeta (ver `toggleTimerPanel()` en `dashboard.ts`). Un
+  clic durante el deslizamiento espera a que acabe. Solo al hacer clic: el atajo de
+  teclado cambia de cara al instante.
 - **Cambios de estado** (contenido que sustituye a otro): directiva `appEnter`
   ([enter-motion.directive.ts](src/app/shared/enter-motion.directive.ts),
   presets `swap`/`fade`/`reveal`/`pop`). No se ejecuta en la carga inicial ni si

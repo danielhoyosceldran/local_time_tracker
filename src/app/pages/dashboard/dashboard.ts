@@ -1,5 +1,5 @@
 // src/app/pages/dashboard/dashboard.ts
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 
 import { CompactTimerComponent } from '../../components/compact-timer/compact-timer';
 import { QuickIntervalInputComponent } from '../../components/quick-interval-input/quick-interval-input';
@@ -16,6 +16,9 @@ import { ViewStateService } from '../../services/view-state.service';
 import { EnterMotionDirective } from '../../shared/enter-motion.directive';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { KeyboardShortcutsComponent } from '../../components/keyboard-shortcuts/keyboard-shortcuts';
+
+/** Slide time of the timer tile. Must match the 280ms of .tt-slide-* in styles.css. */
+const SLIDE_MS = 280;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,7 +51,7 @@ import { KeyboardShortcutsComponent } from '../../components/keyboard-shortcuts/
           </div>
 
           <!-- Timer / Quick-interval (toggle) -->
-          <div class="tile min-h-[280px] xl:min-h-0 xl:h-full xl:row-span-2 xl:col-start-2 xl:row-start-2 relative"
+          <div class="tile tt-slide-clip min-h-[280px] xl:min-h-0 xl:h-full xl:row-span-2 xl:col-start-2 xl:row-start-2 relative"
                [class.tile--active]="viewState.mobileView() === 'timer'">
             <button
               (click)="toggleTimerPanel()"
@@ -67,9 +70,13 @@ import { KeyboardShortcutsComponent } from '../../components/keyboard-shortcuts/
               }
             </button>
             @if (showTimer()) {
-              <app-compact-timer appEnter class="block h-full" />
+              <app-compact-timer class="block h-full"
+                [animate.enter]="slideDir() ? 'tt-slide-in-' + slideDir() : ''"
+                [animate.leave]="slideDir() ? 'tt-slide-out-' + slideDir() : ''" />
             } @else {
-              <app-quick-interval-input appEnter class="block h-full" />
+              <app-quick-interval-input class="block h-full"
+                [animate.enter]="slideDir() ? 'tt-slide-in-' + slideDir() : ''"
+                [animate.leave]="slideDir() ? 'tt-slide-out-' + slideDir() : ''" />
             }
           </div>
 
@@ -147,7 +154,36 @@ export class DashboardComponent {
   viewState = inject(ViewStateService);
   showTimer = computed(() => this.viewState.timerPanel() === 'timer');
 
+  private injector = inject(Injector);
+  /**
+   * Direction of the slide, set only for the render a click on the toggle
+   * causes. Keyboard shortcuts also switch the panel, and those stay instant.
+   */
+  protected slideDir = signal<'next' | 'prev' | null>(null);
+  /** performance.now() at which the running slide ends. */
+  private slideUntil = 0;
+  private queuedToggle?: ReturnType<typeof setTimeout>;
+
   toggleTimerPanel(): void {
-    this.viewState.timerPanel.update(p => (p === 'timer' ? 'interval' : 'timer'));
+    const now = performance.now();
+    if (now < this.slideUntil) {
+      // A click during a slide waits for it: reversing mid-flight would make
+      // the half-moved face jump. A second waiting click cancels the first.
+      if (this.queuedToggle) {
+        clearTimeout(this.queuedToggle);
+        this.queuedToggle = undefined;
+      } else {
+        this.queuedToggle = setTimeout(() => {
+          this.queuedToggle = undefined;
+          this.toggleTimerPanel();
+        }, this.slideUntil - now);
+      }
+      return;
+    }
+    const toInterval = this.viewState.timerPanel() === 'timer';
+    this.slideDir.set(toInterval ? 'next' : 'prev');
+    this.slideUntil = now + SLIDE_MS;
+    this.viewState.timerPanel.set(toInterval ? 'interval' : 'timer');
+    afterNextRender(() => this.slideDir.set(null), { injector: this.injector });
   }
 }
