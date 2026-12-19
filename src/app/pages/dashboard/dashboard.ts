@@ -1,5 +1,5 @@
 // src/app/pages/dashboard/dashboard.ts
-import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 
 import { CompactTimerComponent } from '../../components/compact-timer/compact-timer';
 import { QuickIntervalInputComponent } from '../../components/quick-interval-input/quick-interval-input';
@@ -16,9 +16,6 @@ import { ViewStateService } from '../../services/view-state.service';
 import { EnterMotionDirective } from '../../shared/enter-motion.directive';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { KeyboardShortcutsComponent } from '../../components/keyboard-shortcuts/keyboard-shortcuts';
-
-/** Slide time of the timer tile. Must match the 280ms of .tt-slide-* in styles.css. */
-const SLIDE_MS = 280;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,7 +48,7 @@ const SLIDE_MS = 280;
           </div>
 
           <!-- Timer / Quick-interval (toggle) -->
-          <div class="tile tt-slide-clip min-h-[280px] xl:min-h-0 xl:h-full xl:row-span-2 xl:col-start-2 xl:row-start-2 relative"
+          <div #timerTile class="tile tt-slide-clip min-h-[280px] xl:min-h-0 xl:h-full xl:row-span-2 xl:col-start-2 xl:row-start-2 relative"
                [class.tile--active]="viewState.mobileView() === 'timer'">
             <button
               (click)="toggleTimerPanel()"
@@ -160,30 +157,39 @@ export class DashboardComponent {
    * causes. Keyboard shortcuts also switch the panel, and those stay instant.
    */
   protected slideDir = signal<'next' | 'prev' | null>(null);
-  /** performance.now() at which the running slide ends. */
-  private slideUntil = 0;
-  private queuedToggle?: ReturnType<typeof setTimeout>;
+  private timerTile = viewChild.required<ElementRef<HTMLElement>>('timerTile');
+  /** A click arrived during a slide and runs when it ends. */
+  private toggleQueued = false;
 
   toggleTimerPanel(): void {
-    const now = performance.now();
-    if (now < this.slideUntil) {
+    const sliding = this.slideAnimations();
+    if (sliding.length) {
       // A click during a slide waits for it: reversing mid-flight would make
-      // the half-moved face jump. A second waiting click cancels the first.
-      if (this.queuedToggle) {
-        clearTimeout(this.queuedToggle);
-        this.queuedToggle = undefined;
-      } else {
-        this.queuedToggle = setTimeout(() => {
-          this.queuedToggle = undefined;
-          this.toggleTimerPanel();
-        }, this.slideUntil - now);
+      // the half-moved face jump. It waits for the animations themselves, not
+      // a timer, so a slow frame never lets it cut in early (Angular would
+      // drop the faces still moving). A second waiting click cancels the first.
+      this.toggleQueued = !this.toggleQueued;
+      if (this.toggleQueued) {
+        Promise.allSettled(sliding.map(a => a.finished)).then(() =>
+          // One frame more: Angular removes the leaving face on animationend.
+          requestAnimationFrame(() => {
+            if (!this.toggleQueued) return;
+            this.toggleQueued = false;
+            this.toggleTimerPanel();
+          }),
+        );
       }
       return;
     }
     const toInterval = this.viewState.timerPanel() === 'timer';
     this.slideDir.set(toInterval ? 'next' : 'prev');
-    this.slideUntil = now + SLIDE_MS;
     this.viewState.timerPanel.set(toInterval ? 'interval' : 'timer');
     afterNextRender(() => this.slideDir.set(null), { injector: this.injector });
+  }
+
+  /** The slide animations still running on the timer tile's faces. */
+  private slideAnimations(): Animation[] {
+    return this.timerTile().nativeElement.getAnimations({ subtree: true }).filter(a =>
+      a instanceof CSSAnimation && a.animationName.startsWith('tt-slide-') && a.playState === 'running');
   }
 }

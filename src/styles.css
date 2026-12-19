@@ -219,7 +219,7 @@ html, body {
    the left, and slide together. "next" = to the right-hand face, "prev" = back.
      tile: class="tt-slide-clip"
      faces: [animate.enter]="'tt-slide-in-' + dir"  [animate.leave]="'tt-slide-out-' + dir"
-   280ms = SLIDE_MS in dashboard.ts. */
+   A click mid-slide waits for these animations to end (dashboard.ts). */
 @keyframes tt-slide-in-next { from { transform: translateX(100%); opacity: 0.4; } }
 @keyframes tt-slide-in-prev { from { transform: translateX(-100%); opacity: 0.4; } }
 @keyframes tt-slide-out-next { to { transform: translateX(-100%); opacity: 0.4; } }
@@ -229,7 +229,8 @@ html, body {
 .tt-slide-out-next, .tt-slide-out-prev { position: absolute; inset: 0; pointer-events: none; }
 .tt-slide-out-next { animation: tt-slide-out-next 280ms var(--ease-in-out) forwards; }
 .tt-slide-out-prev { animation: tt-slide-out-prev 280ms var(--ease-in-out) forwards; }
-.tt-slide-clip:has(> .tt-slide-out-next, > .tt-slide-out-prev) { overflow: clip; }
+/* Clip while any face moves: an entering face alone must not show outside the tile either. */
+.tt-slide-clip:has(> .tt-slide-in-next, > .tt-slide-in-prev, > .tt-slide-out-next, > .tt-slide-out-prev) { overflow: clip; }
 
 /* Reduced motion: opacity only, no scaling. */
 @media (prefers-reduced-motion: reduce) {
