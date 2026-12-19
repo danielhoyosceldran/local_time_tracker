@@ -105,12 +105,10 @@ import { TranslationService } from '../../i18n';
       70%  { transform: scaleY(0.97); animation-timing-function: var(--ease-out); }
       100% { transform: scaleY(1); }
     }
-    .bar { transition-property: transform, background-color; }
 
     /* Only real pointers: a tap on touch would leave the hover stuck. */
     @media (hover: hover) and (pointer: fine) {
       .bar-col:hover .bar-wobble { animation: bar-boing 380ms; }
-      .bar-col:hover .bar { background-color: rgb(16 185 129); } /* emerald-500 */
       .bar-col:hover .bar-tip {
         opacity: 1;
         transform: translate(-50%, 0) scale(1);
