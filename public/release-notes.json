@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2026-12-19",
+    "notes": [
+      "New date and time pickers: type the time or date straight into the field (9, 930, 9:30, 9h30, 1/2, 1/2/26…) or pick it from a calendar and hour and minute columns; arrow keys step it, Alt+↓ opens the picker and Esc undoes",
+      "Adding an interval shows Start and End on their own rows, so the full date and time are always visible",
+      "Invalid dates or times are explained under the field and the text you typed is kept so you can fix it",
+      "The timer digits roll in when it starts, and stopping it briefly shows the time recorded",
+      "The hours chart draws itself in and crossfades between week, month and year",
+      "The app loads much less: styles are about 14 times smaller"
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-12-18",
     "notes": [
