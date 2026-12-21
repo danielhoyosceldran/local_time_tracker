@@ -73,12 +73,18 @@ type CardId = 'cover' | 'total' | 'months' | 'rhythm' | 'heat' | 'records' | 'ba
                   <div class="wr-spacer"></div>
                   <div class="wr-stats">
                     <div class="wr-stat"><b>{{ num(data().daysWorked) }}</b><span>{{ 'wrapped.total.daysWorked' | t }}</span></div>
-                    <div class="wr-stat"><b>{{ dur(data().hours / data().daysWorked) }}</b><span>{{ 'wrapped.total.avg' | t }}</span></div>
+                    <div class="wr-stat"><b>{{ dur(avgWorkday()) }}</b><span>{{ 'wrapped.total.avg' | t }}</span></div>
                     @if (data().firstEntry; as f) {
                       <div class="wr-stat"><b>{{ date(f.date) }}</b><span>{{ 'wrapped.total.first' | t: { time: clock(f.minutes) } }}</span></div>
                     }
                     <div class="wr-stat"><b>{{ num(data().entries) }}</b><span>{{ 'wrapped.total.entries' | t }}</span></div>
                   </div>
+                  <p class="wr-muted wr-mt">
+                    {{ 'wrapped.total.avgNote' | t: { days: data().workdaysWorked } }}
+                    @if (data().offDaysWorked > 0) {
+                      {{ 'wrapped.total.avgNoteOff' | t: { days: days(data().offDaysWorked) } }}
+                    }
+                  </p>
                 }
 
                 @case ('months') {
@@ -188,7 +194,10 @@ type CardId = 'cover' | 'total' | 'months' | 'rhythm' | 'heat' | 'records' | 'ba
                     <div class="wr-row"><span>{{ 'wrapped.balance.weeks' | t }}</span><b>{{ 'wrapped.balance.weeksValue' | t: { n: data().balance.weeksOnTarget, total: data().balance.weeks, pct: weeksPct() } }}</b></div>
                   }
                   <div class="wr-row"><span>{{ 'wrapped.balance.offDays' | t }}</span><b>{{ data().offDaysWorked }} · {{ dur(data().offDaysHours) }}</b></div>
-                  <p class="wr-muted wr-mt">{{ 'wrapped.balance.note' | t }}</p>
+                  <p class="wr-muted wr-mt">
+                    {{ (balanceFromFirstEntry() ? 'wrapped.balance.howFirst' : 'wrapped.balance.howYear') | t: { hours: dur(data().workdayHours), since: date(data().balance.since), until: date(data().until) } }}
+                    {{ 'wrapped.balance.note' | t }}
+                  </p>
                 }
 
                 @case ('off') {
@@ -348,6 +357,13 @@ export class WrappedModalComponent {
     });
     return { hours, rows };
   });
+
+  /** Average over the workdays worked: weekend and holiday sessions add to the balance, not to this. */
+  readonly avgWorkday = computed(() => {
+    const d = this.data();
+    return d.workdaysWorked ? d.workdaysHours / d.workdaysWorked : 0;
+  });
+  readonly balanceFromFirstEntry = computed(() => this.data().balance.since > `${this.data().year}-01-01`);
 
   readonly balanceMax = computed(() => Math.max(this.data().balance.expected, this.data().balance.worked, 0.01));
   readonly balanceLabel = computed(() => {

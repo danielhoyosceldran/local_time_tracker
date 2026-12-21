@@ -210,6 +210,12 @@ inicio es `WRAPPED_START_DAY` en `utils/wrapped.ts`)
   release notes (`WrappedService.deciding()`); después, con el botón de la barra.
 - Se guarda en datos neutros (números, fechas ISO, minutos del día): el idioma y
   el formato 12h/24h se aplican al mostrarlo.
+- **Cálculos:** la media diaria es sobre los laborables trabajados (lo fichado en
+  fin de semana o festivo suma al balance, no a la media). El balance cuenta lo
+  esperado desde el 1 de enero o desde el primer fichaje si es posterior, igual
+  que el saldo del dashboard. Las tarjetas explican ambos cálculos.
+- **Si cambias el cálculo, sube `WRAPPED_VERSION`:** los resúmenes guardados de
+  otra versión se descartan y se recalculan en la siguiente carga.
 - `?wrapped` (o `?wrapped=2025`) lo previsualiza en cualquier fecha, sin mínimo
   de días y sin guardar nada.
 - Estilos en `wrapped-modal.css` (global, clases `wr-*`): como estilos del

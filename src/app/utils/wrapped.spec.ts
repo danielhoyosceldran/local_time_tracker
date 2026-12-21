@@ -116,6 +116,33 @@ describe('year wrapped', () => {
     expect(w.archetype).toBe('metronome');
   });
 
+  it('averages over workdays only: weekend sessions add to the balance', () => {
+    const w = computeYearWrapped(input([
+      ...workdays('2026-03-02', '2026-03-13'), // 10 workdays of 8 h
+      entry('2026-03-07', 10, 11),             // Saturday, 1 h
+    ]));
+    expect(w.daysWorked).toBe(11);
+    expect(w.workdaysWorked).toBe(10);
+    expect(w.workdaysHours).toBe(80);
+    expect(w.offDaysWorked).toBe(1);
+  });
+
+  it('expects hours only from the first entry ever, like the dashboard', () => {
+    const w = computeYearWrapped(input(workdays('2026-01-12', '2026-01-23'), { today: new Date(2026, 0, 26) }));
+    // 2–9 January were before using the app: not a deficit.
+    expect(w.balance.since).toBe('2026-01-12');
+    expect(w.balance.expected).toBe(80);
+    expect(w.balance.worked).toBe(80);
+    expect(w.balance.weeks).toBe(2);
+    expect(w.balance.weeksOnTarget).toBe(2);
+  });
+
+  it('counts from 1 January when the app was already in use', () => {
+    const w = computeYearWrapped(input([entry('2025-12-15', 9, 17), ...workdays('2026-01-12', '2026-01-16')], { today: new Date(2026, 0, 17) }));
+    expect(w.balance.since).toBe('2026-01-01');
+    expect(w.balance.expected).toBe(8 * 12); // 1–16 January: 12 workdays
+  });
+
   it('ranks tasks and marks the new ones', () => {
     const w = computeYearWrapped(input([
       entry('2025-06-01', 9, 10, 'Support'),

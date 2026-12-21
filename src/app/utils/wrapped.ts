@@ -11,7 +11,8 @@ import { TimeEntry } from '../models/time-entry.model';
 import { Absence, absenceHoursOff } from '../models/absence.model';
 import { VacationConfig, vacationBalance } from './vacation-balance';
 
-export const WRAPPED_VERSION = 1;
+/** Bump when the computation changes: stored summaries of older versions are computed again. */
+export const WRAPPED_VERSION = 2;
 /** Fewer worked days than this in the year: no summary is offered. */
 export const WRAPPED_MIN_DAYS = 20;
 
@@ -53,6 +54,9 @@ export interface YearWrapped {
   hours: number;
   daysWorked: number;
   entries: number;
+  /** Worked days with hours expected (what the daily average is over). */
+  workdaysWorked: number;
+  workdaysHours: number;
   /** Worked days with nothing expected (weekend, holiday, vacation). */
   offDaysWorked: number;
   offDaysHours: number;
@@ -75,7 +79,12 @@ export interface YearWrapped {
   longestSession: { date: string; hours: number } | null;
   streak: (DateRange & { days: number }) | null;
 
-  balance: { expected: number; worked: number; weeks: number; weeksOnTarget: number };
+  /**
+   * Expected hours count from `since`: 1 January, or the first entry ever if
+   * later (as the dashboard balance does: days before using the app are not
+   * a deficit).
+   */
+  balance: { since: string; expected: number; worked: number; weeks: number; weeksOnTarget: number };
   vacation: {
     used: number;
     allowance: number;
@@ -200,12 +209,20 @@ export function computeYearWrapped(input: WrappedInput): YearWrapped {
   const daysWorked = dayKeys.length;
   const hours = totalMs / HOUR_MS;
 
+  // Before the first entry ever the app was not in use: nothing is expected.
+  const firstEver = all.reduce((min, e) => Math.min(min, e.startTime), Infinity);
+  const firstEverDay = Number.isFinite(firstEver) ? new Date(firstEver) : yearStart;
+  const since = new Date(firstEverDay.getFullYear(), firstEverDay.getMonth(), firstEverDay.getDate());
+  const trackingStart = since > yearStart ? since : yearStart;
+
   // --- Walk every day of the period --------------------------------------
   const personal = new Set(input.personalHolidays);
   const holidays = new Set([...input.personalHolidays, ...input.publicHolidays]);
   let expectedTotal = 0;
   let offDaysWorked = 0;
   let offDaysMs = 0;
+  let workdaysWorked = 0;
+  let workdaysMs = 0;
   let streak = 0, streakStart = '';
   let best: (DateRange & { days: number }) | null = null;
   let breakRun = 0, breakStart = '', breakHasHoliday = false;
@@ -224,10 +241,12 @@ export function computeYearWrapped(input: WrappedInput): YearWrapped {
     const key = toDateKey(d);
     const expected = expectedForDate(d);
     const stat = days.get(key);
-    expectedTotal += expected;
+    if (d >= trackingStart) expectedTotal += expected;
 
     if (expected > 0) {
       if (stat) {
+        workdaysWorked++;
+        workdaysMs += stat.ms;
         if (streak === 0) streakStart = key;
         streak++;
         if (!best || streak > best.days) best = { days: streak, start: streakStart, end: key };
@@ -304,7 +323,7 @@ export function computeYearWrapped(input: WrappedInput): YearWrapped {
   // Whole weeks of the period: target minus what holidays and absences take off.
   let weeksCounted = 0, weeksOnTarget = 0;
   for (let w = weekStartOf(yearStart); addDays(w, 6) < cutoff; w = addDays(w, 7)) {
-    if (w < yearStart) continue;
+    if (w < trackingStart) continue;
     let off = 0;
     for (let i = 0; i < 7; i++) {
       const d = addDays(w, i);
@@ -403,6 +422,8 @@ export function computeYearWrapped(input: WrappedInput): YearWrapped {
     hours: round2(hours),
     daysWorked,
     entries: inYear.length,
+    workdaysWorked,
+    workdaysHours: round2(workdaysMs / HOUR_MS),
     offDaysWorked,
     offDaysHours: round2(offDaysMs / HOUR_MS),
     firstEntry: first ? { date: toDateKey(new Date(first.startTime)), minutes: minutesOfDay(first.startTime) } : null,
@@ -419,7 +440,7 @@ export function computeYearWrapped(input: WrappedInput): YearWrapped {
     bestWeek,
     longestSession: longest ? { date: toDateKey(new Date(longest.startTime)), hours: round2(longest.duration / HOUR_MS) } : null,
     streak: best,
-    balance: { expected: round2(expectedTotal), worked: round2(hours), weeks: weeksCounted, weeksOnTarget },
+    balance: { since: toDateKey(trackingStart), expected: round2(expectedTotal), worked: round2(hours), weeks: weeksCounted, weeksOnTarget },
     vacation: {
       used: vb.used,
       allowance: vb.total + vb.carryIn,
