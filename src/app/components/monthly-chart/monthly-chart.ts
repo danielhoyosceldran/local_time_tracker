@@ -11,13 +11,13 @@ import { SettingsService } from '../../services/settings.service';
 import { ExpectedHoursService } from '../../services/expected-hours.service';
 import { ThemeService } from '../../services/theme.service';
 import { cssVar } from '../../utils/css-var';
+import { ChartLimits, ChartPeriod as Period, chartLimits, clampToLimits, periodStart, shiftPeriod } from '../../utils/chart-period';
 import { DayInterval, splitIntervalsByDay } from '../../utils/day-intervals';
 import { formatClockTime, formatHoursToTime } from '../../utils/format';
 import { TranslationKey, TranslationService } from '../../i18n';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { EASE_OUT, EnterMotionDirective, prefersReducedMotion } from '../../shared/enter-motion.directive';
 
-type Period = 'week' | 'month' | 'year';
 /** 'hours': hours worked per bucket. 'intervals': at what time of each day. */
 type ChartMode = 'hours' | 'intervals';
 
@@ -37,7 +37,7 @@ interface PeriodResult {
   imports: [BaseChartDirective, CommonModule, TranslatePipe, EnterMotionDirective],
   template: `
     <div class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white p-4 h-full flex flex-col overflow-y-auto">
-      <div class="flex items-start justify-between mb-2 gap-2">
+      <div class="flex flex-wrap items-center justify-between mb-2 gap-x-2 gap-y-1">
         <div class="flex items-center gap-1.5">
           @for (key of [titleKey()]; track key) {
             <h3 appEnter="fade" class="text-slate-800 font-bold">{{ key | t }}</h3>
@@ -65,6 +65,25 @@ interface PeriodResult {
               }
             </div>
           </div>
+        </div>
+        <!-- Previous / next period, from the first interval to the last one -->
+        <div class="flex items-center gap-0.5" role="group">
+          <button type="button" (click)="shift(-1)" [disabled]="!canPrev()"
+            class="p-1 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 active:scale-95 transition disabled:opacity-30 disabled:pointer-events-none"
+            [attr.aria-label]="'monthly.prevPeriod' | t" [title]="'monthly.prevPeriod' | t">
+            <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <!-- Fixed width: the arrows must not move under the pointer. -->
+          <button type="button" (click)="goToCurrent()"
+            class="w-40 py-0.5 text-center text-xs font-semibold tabular-nums whitespace-nowrap rounded transition-colors"
+            [ngClass]="isCurrent() ? 'text-slate-700 cursor-default' : 'text-indigo-600 hover:bg-indigo-50'"
+            [attr.title]="isCurrent() ? null : ('monthly.backToCurrent' | t)"
+            aria-live="polite">{{ periodLabel() }}</button>
+          <button type="button" (click)="shift(1)" [disabled]="!canNext()"
+            class="p-1 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 active:scale-95 transition disabled:opacity-30 disabled:pointer-events-none"
+            [attr.aria-label]="'monthly.nextPeriod' | t" [title]="'monthly.nextPeriod' | t">
+            <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+          </button>
         </div>
         <div class="flex items-center gap-2 shrink-0">
         <!-- Period switch. The active look is a copy of the row clipped to the
@@ -157,6 +176,13 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     if (this.mode() === 'intervals') return p === 'week' ? 'monthly.weeklyIntervals' : 'monthly.monthlyIntervals';
     return p === 'week' ? 'monthly.weeklyHours' : p === 'month' ? 'monthly.monthlyHours' : 'monthly.yearlyHours';
   });
+  /** A date inside the period on screen; null follows today. Not persisted. */
+  private readonly viewDate = signal<Date | null>(null);
+  // Header navigation state, set by refresh().
+  readonly periodLabel = signal('');
+  readonly isCurrent = signal(true);
+  readonly canPrev = signal(false);
+  readonly canNext = signal(false);
   worked = signal(0);
   expected = signal(0);
 
@@ -416,6 +442,55 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     afterNextRender(() => this.placeIndicator(), { injector: this.injector });
   }
 
+  /** Show the previous (-1) or next (1) week, month or year. */
+  shift(direction: 1 | -1): void {
+    const target = shiftPeriod(
+      this.activePeriod(), this.shownDate(), direction, this.limits(), this.settings.firstDayOfWeek());
+    if (!target) return;
+    this.viewDate.set(this.isCurrentPeriod(target) ? null : target);
+    this.redraw();
+  }
+
+  goToCurrent(): void {
+    if (this.isCurrent()) return;
+    this.viewDate.set(null);
+    this.redraw();
+  }
+
+  private limits(): ChartLimits {
+    const running = this.runningEntry ? [{ startTime: this.runningEntry.startTime, endTime: Date.now() }] : [];
+    return chartLimits([...this.latestEntries, ...running], Date.now());
+  }
+
+  /** The visited date, brought back inside the limits if intervals were deleted. */
+  private shownDate(): Date {
+    const date = this.viewDate();
+    return date ? clampToLimits(date, this.limits()) : new Date();
+  }
+
+  private isCurrentPeriod(date: Date): boolean {
+    const start = (d: Date) => periodStart(this.activePeriod(), d, this.settings.firstDayOfWeek()).getTime();
+    return start(date) === start(new Date());
+  }
+
+  private refreshNavigation(ref: Date): void {
+    const period = this.activePeriod();
+    const limits = this.limits();
+    const firstDay = this.settings.firstDayOfWeek();
+    this.canPrev.set(shiftPeriod(period, ref, -1, limits, firstDay) !== null);
+    this.canNext.set(shiftPeriod(period, ref, 1, limits, firstDay) !== null);
+    this.isCurrent.set(this.isCurrentPeriod(ref));
+    this.periodLabel.set(this.formatPeriod(period, ref));
+  }
+
+  private formatPeriod(period: Period, ref: Date): string {
+    const lang = this.translation.language();
+    if (period === 'year') return String(ref.getFullYear());
+    if (period === 'month') return new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(ref);
+    const { start, end } = this.settings.getWeekBoundaries(ref);
+    return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(start, end);
+  }
+
   /** Swap to another period or mode. */
   private redraw(): void {
     // Bucket counts (7/31/53) and the y range differ between periods, so a
@@ -536,12 +611,14 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   }
 
   private refresh(): void {
+    const ref = this.shownDate();
+    this.refreshNavigation(ref);
     if (this.mode() === 'intervals') {
-      this.refreshIntervals();
+      this.refreshIntervals(ref);
       return;
     }
     const period = this.activePeriod();
-    const result = this.computeForPeriod(period, this.latestEntries);
+    const result = this.computeForPeriod(period, this.latestEntries, ref);
     const target = this.targetPerUnit(period);
 
     this.worked.set(result.worked);
@@ -577,20 +654,19 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   }
 
   /** One floating bar per worked interval, from its start to its end time. */
-  private refreshIntervals(): void {
-    const now = new Date();
+  private refreshIntervals(ref: Date): void {
     const week = this.activePeriod() === 'week';
     const firstDay = week
-      ? this.settings.getWeekBoundaries(now).start
-      : new Date(now.getFullYear(), now.getMonth(), 1);
-    const dayCount = week ? 7 : new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      ? this.settings.getWeekBoundaries(ref).start
+      : new Date(ref.getFullYear(), ref.getMonth(), 1);
+    const dayCount = week ? 7 : new Date(ref.getFullYear(), ref.getMonth() + 1, 0).getDate();
     const labels = Array.from({ length: dayCount }, (_, i) => week
       ? this.translation.t(('day.abbr.' + ((firstDay.getDay() + i) % 7)) as TranslationKey)
       : String(i + 1));
 
     const worked: { startTime: number; endTime: number }[] = [...this.latestEntries];
     if (this.runningEntry) {
-      worked.push({ startTime: this.runningEntry.startTime, endTime: now.getTime() });
+      worked.push({ startTime: this.runningEntry.startTime, endTime: Date.now() });
     }
     const pieces = splitIntervalsByDay(worked, firstDay, dayCount);
 
@@ -633,7 +709,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     return this.expectedHours.inRange(start, end);
   }
 
-  private computeForPeriod(period: Period, entries: any[]): PeriodResult {
+  private computeForPeriod(period: Period, entries: any[], ref: Date): PeriodResult {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const truncate = this.settings.truncateWorkedAtToday();
@@ -652,7 +728,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
       && this.runningEntry.startTime <= todayEndMs;
 
     if (period === 'week') {
-      const { start: weekStart, end: weekEnd } = this.settings.getWeekBoundaries(now);
+      const { start: weekStart, end: weekEnd } = this.settings.getWeekBoundaries(ref);
       const labels: string[] = [];
       const data: (number | null)[] = [];
       const expectedPerBucket: number[] = [];
@@ -662,7 +738,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
         d.setDate(weekStart.getDate() + i);
         labels.push(dayNames[d.getDay()]);
         const dStart = d.getTime();
-        const dEnd = dStart + 24 * 60 * 60 * 1000 - 1;
+        const dEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - 1;
         const isFuture = truncate && d.getTime() > today.getTime();
         if (isFuture) {
           data.push(null);
@@ -676,7 +752,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
       }
       if (runningStartedToday) {
         const dayMs = 24 * 60 * 60 * 1000;
-        const todayIdx = Math.floor((today.getTime() - weekStart.getTime()) / dayMs);
+        const todayIdx = Math.round((today.getTime() - weekStart.getTime()) / dayMs);
         if (todayIdx >= 0 && todayIdx < 7 && data[todayIdx] !== null) {
           data[todayIdx] = (data[todayIdx] as number) + runningHoursToday;
         }
@@ -688,19 +764,20 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
       if (firstEntryTime != null && firstEntryTime >= weekStart.getTime() && firstEntryTime <= weekEnd.getTime()) {
         const fd = new Date(firstEntryTime);
         const dayMs = 24 * 60 * 60 * 1000;
-        firstEntryBucketIndex = Math.floor((new Date(fd.getFullYear(), fd.getMonth(), fd.getDate()).getTime() - weekStart.getTime()) / dayMs);
+        firstEntryBucketIndex = Math.round((new Date(fd.getFullYear(), fd.getMonth(), fd.getDate()).getTime() - weekStart.getTime()) / dayMs);
       }
       return { labels, data, expectedPerBucket, worked, expected, firstEntryBucketIndex };
     }
 
     if (period === 'month') {
-      const year = now.getFullYear();
-      const month = now.getMonth();
+      const year = ref.getFullYear();
+      const month = ref.getMonth();
       const daysInMonth = new Date(year, month + 1, 0).getDate();
       const data: (number | null)[] = Array(daysInMonth).fill(0);
       if (truncate) {
-        const todayDay = now.getDate();
-        for (let i = todayDay; i < daysInMonth; i++) data[i] = null;
+        for (let i = 0; i < daysInMonth; i++) {
+          if (new Date(year, month, i + 1) > today) data[i] = null;
+        }
       }
       const monthStart = new Date(year, month, 1).getTime();
       const monthEnd = new Date(year, month + 1, 0, 23, 59, 59, 999).getTime();
@@ -716,15 +793,15 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
         const d = new Date(year, month, i + 1);
         expectedPerBucket.push(this.expectedHours.forDate(d));
       }
-      if (runningStartedToday) {
+      if (runningStartedToday && todayStartMs >= monthStart && todayStartMs <= monthEnd) {
         const dayIdx = now.getDate() - 1;
         if (data[dayIdx] !== null) {
           data[dayIdx] = (data[dayIdx] as number) + runningHoursToday;
         }
       }
       const worked = data.reduce((s: number, v) => s + (v ?? 0), 0);
-      const lastDay = new Date(year, month, Math.min(now.getDate(), daysInMonth));
-      const expected = this.expectedHoursInRange(new Date(year, month, 1), lastDay);
+      const lastDay = new Date(year, month, daysInMonth);
+      const expected = this.expectedHoursInRange(new Date(year, month, 1), today < lastDay ? today : lastDay);
       let firstEntryBucketIndex: number | null = null;
       if (firstEntryTime != null && firstEntryTime >= monthStart && firstEntryTime <= monthEnd) {
         firstEntryBucketIndex = new Date(firstEntryTime).getDate() - 1;
@@ -732,8 +809,8 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
       return { labels, data, expectedPerBucket, worked, expected, firstEntryBucketIndex };
     }
 
-    // year — weeks from Jan 1 to Dec 31 of current year
-    const year = now.getFullYear();
+    // year — weeks from Jan 1 to Dec 31 of the shown year
+    const year = ref.getFullYear();
     const yearStart = new Date(year, 0, 1);
     const yearEnd = new Date(year, 11, 31, 23, 59, 59, 999);
 

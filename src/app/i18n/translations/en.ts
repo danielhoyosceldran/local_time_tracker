@@ -260,6 +260,9 @@ export const en = {
   'monthly.modeHours': 'Hours worked',
   'monthly.modeIntervals': 'Intervals by time of day',
   'monthly.intervalsLegend': 'Worked intervals',
+  'monthly.prevPeriod': 'Previous period',
+  'monthly.nextPeriod': 'Next period',
+  'monthly.backToCurrent': 'Back to today',
 
   // Pomodoro extras
   'pomodoro.working': 'Working',

@@ -262,6 +262,9 @@ export const ca: Record<TranslationKey, string> = {
   'monthly.modeHours': 'Hores treballades',
   'monthly.modeIntervals': 'Intervals per hora del dia',
   'monthly.intervalsLegend': 'Intervals treballats',
+  'monthly.prevPeriod': 'Període anterior',
+  'monthly.nextPeriod': 'Període següent',
+  'monthly.backToCurrent': 'Torna a avui',
 
   // Pomodoro extras
   'pomodoro.working': 'Treballant',
