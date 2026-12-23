@@ -231,7 +231,7 @@ conjunto de utilidades Tailwind que usa la app. Si usas clases estándar
 ## Animaciones
 
 Tailwind + CSS + Web Animations API; `gsap` solo para lo que CSS no resuelve bien
-(hoy, el pomodoro). Reutiliza esto en vez de
+(hoy, el pomodoro y el progreso diario). Reutiliza esto en vez de
 inventar curvas o duraciones nuevas:
 
 - **Curvas** (tokens en [src/styles.css](src/styles.css), en Tailwind como
@@ -257,7 +257,7 @@ inventar curvas o duraciones nuevas:
   `tt-slide-clip` en la tarjeta (ver `toggleTimerPanel()` en `dashboard.ts`). Un
   clic durante el deslizamiento espera a que acabe. Solo al hacer clic: el atajo de
   teclado cambia de cara al instante.
-- **Pomodoro** (GSAP, solo en este componente): la tarjeta se llena de agua
+- **Pomodoro** (GSAP): la tarjeta se llena de agua
   según avanza la sesión (coral en trabajo, verde en descanso). Tres piezas en
   [pomodoro-timer/](src/app/components/pomodoro-timer/): `tide.ts` (simulación:
   muelle de nivel, superficie y gotas, pintada como `clip-path` sobre una copia
@@ -266,6 +266,19 @@ inventar curvas o duraciones nuevas:
   `resume`) y el componente con el estado, que nunca depende de que termine una
   animación. Con teclado (`event.detail === 0`) las acciones son instantáneas
   (`motion.instantly`); con movimiento reducido, fundido.
+- **Progreso diario** (GSAP): la jornada es un montón macizo de cuentas, una por
+  cada 3 min trabajados; el objetivo del día llena la tarjeta y cada hora tiene su
+  tono (azul → violeta). Con el timer en marcha, la cuenta actual crece dentro del
+  montón encendida en naranja; al completarse se enfría y cae la siguiente; al parar
+  se apaga donde está. Al llegar al objetivo, una onda esmeralda sale de la última. En
+  [daily-summary/](src/app/components/daily-summary/): `bead-pile.ts` (física pura,
+  testeada), `daily-motion.ts` (motor sin Angular, pinta en `<canvas>`; recibe el
+  estado con `update()` cada segundo y anima solo la diferencia) y el componente,
+  que dibuja el texto dos veces: la copia blanca (`inert`) se recorta al montón.
+  Colores en `daily-summary.css`. Un cambio provocado con el teclado o con
+  movimiento reducido salta al reposo (`settle()`). `?daily` reproduce una jornada
+  entera en 45 s, sin guardar nada. No animes con GSAP elementos ocultos
+  (`display: none`, vistas de móvil): los puede dejar desordenados en el DOM.
 - **Cambios de estado** (contenido que sustituye a otro): directiva `appEnter`
   ([enter-motion.directive.ts](src/app/shared/enter-motion.directive.ts),
   presets `swap`/`fade`/`reveal`/`pop`). No se ejecuta en la carga inicial ni si

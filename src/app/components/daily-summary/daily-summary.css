@@ -1,0 +1,32 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+/* Bead colours as r g b triplets, read by DailyMotion to paint the canvas.
+   Deep on purpose: the figures turn white where the pile covers them. */
+.card {
+  --bead-early: 37 99 235;
+  --bead-middle: 79 70 229;
+  --bead-late: 124 58 237;
+  --bead-ember: 249 115 22;
+  --bead-flash: 165 180 252;
+  --goal-early: 4 112 82;
+  --goal-late: 5 138 98;
+  --goal-flash: 110 231 183;
+}
+
+:host-context(html.dark) .card {
+  --bead-early: 30 78 190;
+  --bead-middle: 67 56 202;
+  --bead-late: 109 40 217;
+}
+
+.inverse,
+.card .inverse * {
+  color: #fff !important;
+}
+
+:host-context(html.dark) .text-emerald-700 {
+  color: #34d399;
+}
