@@ -7,6 +7,8 @@ const MAX_SPEED = 1500;
 const PUSH = 0.025;
 /** A touching bead that moves less than this in a step (px) is at rest. */
 const STILL = 0.06;
+/** Falling slower than this (px/s) on top of others, it has landed. */
+const LANDED = 120;
 
 export interface Bead {
   readonly index: number;
@@ -18,6 +20,8 @@ export interface Bead {
   size: number;
   /** `leaving` beads rise out of the card, through the others. */
   state: 'free' | 'leaving';
+  /** It has come to a stop on the pile at least once. */
+  landed: boolean;
   /** It is the one being earned right now. */
   lit: boolean;
   /** Paint only: 0 indigo, 1 emerald. */
@@ -128,37 +132,18 @@ export class BeadPile {
         bead.x = body.px;
         bead.y = body.py;
         bead.vx = bead.vy = 0;
+        bead.landed = true;
         continue;
       }
       moving = true;
       const drag = body.touching ? 0.985 : 1;
       bead.vx = (dx / STEP) * drag;
       bead.vy = (dy / STEP) * drag;
+      if (body.touching && Math.abs(bead.vy) < LANDED) bead.landed = true;
     }
 
     this.quietSteps = moving ? 0 : this.quietSteps + 1;
     this.calm = this.quietSteps > 12;
-  }
-
-  /** Beads that rest on the floor, directly or through others. */
-  resting(): Set<Bead> {
-    const reach = this.radius * 0.35;
-    const pending = this.beads.filter((b) => b.state === 'free');
-    const found = new Set<Bead>();
-    let edge: Bead[] = [];
-    const take = (test: (b: Bead) => boolean) => {
-      for (let i = pending.length - 1; i >= 0; i--) {
-        if (test(pending[i])) edge.push(...pending.splice(i, 1));
-      }
-    };
-    take((b) => b.y + this.radiusOf(b) > this.height - reach);
-    while (edge.length) {
-      const from = edge.pop()!;
-      found.add(from);
-      const r = this.radiusOf(from) + reach;
-      take((b) => Math.hypot(b.x - from.x, b.y - from.y) < r + this.radiusOf(b));
-    }
-    return found;
   }
 
   private separate(bodies: Body[]): void {

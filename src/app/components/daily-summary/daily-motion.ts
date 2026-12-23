@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
 import { Bead, BeadPile, STEP } from './bead-pile';
+import { circlePath, pileBody } from './pile-body';
 
 export interface DayState {
   ms: number;
@@ -21,8 +22,12 @@ const FILL = 0.83 * 0.84;
 /** Speed (px/s) of the waves that travel through the pile. */
 const WAVE = 650;
 
-/** Resolution of the pile's outline, in px. */
-const COLUMN = 2;
+/** Falling between these speeds (px/s), a bead lets go of its neighbours. */
+const LOOSE = 500;
+const ALONE = 900;
+/** The same for one that is still on its way down from above the card. */
+const NEW_LOOSE = 120;
+const NEW_ALONE = 260;
 
 // power4.out = cubic-bezier(0.23, 1, 0.32, 1), --ease-out
 const OUT = 'power4.out';
@@ -173,6 +178,7 @@ export class DailyMotion {
       vx: 0,
       vy: 0,
       state: 'free',
+      landed: false,
       lit: false,
       done: done ? 1 : 0,
       ember: 0,
@@ -434,9 +440,9 @@ export class DailyMotion {
   }
 
   /**
-   * The pile is one solid body: the skyline of the resting beads, filled down
-   * to the floor in a darker shade, with the beads on top. The same outline
-   * (plus the beads in the air) clips the white copy of the text.
+   * The pile is one solid body: the space between neighbouring beads filled in
+   * a darker shade, with the beads on top. The same outline clips the white
+   * copy of the text.
    */
   private draw(): void {
     const { ctx, pile } = this;
@@ -444,58 +450,46 @@ export class DailyMotion {
     const { width, height, radius } = pile;
     ctx.clearRect(0, 0, width, height);
 
-    const resting = pile.resting();
-    const skyline = this.skyline(resting);
-    let outline = '';
-    if (resting.size) {
-      outline = `M0 ${height}`;
-      skyline.forEach((y, i) => (outline += `L${Math.min(width, i * COLUMN)} ${y.toFixed(1)}`));
-      outline += `L${width} ${height}Z`;
+    const packed = pile.beads.filter((b) => b.state === 'free' && b.y > -radius);
+    const body = pileBody(
+      packed.map((bead) => ({
+        x: bead.x,
+        y: bead.y,
+        r: pile.radiusOf(bead),
+        grip: bead.landed
+          ? gsap.utils.clamp(0, 1, (ALONE - bead.vy) / (ALONE - LOOSE))
+          : gsap.utils.clamp(0, 1, (NEW_ALONE - bead.vy) / (NEW_ALONE - NEW_LOOSE)),
+      })),
+      radius,
+      width,
+      height,
+    );
+    let outline = body.solid;
+    if (outline) {
       ctx.save();
       ctx.clip(new Path2D(outline));
       // Wide first, so no pore is left unpainted; then each one near its bead.
       for (const reach of [radius * 2, radius * 0.6]) {
-        for (const bead of resting) {
+        for (const bead of packed) {
           this.disc(bead, pile.radiusOf(bead) + reach, scale(this.colorOf(bead, false), 0.8));
         }
       }
       ctx.restore();
     }
+    for (const { path, alpha, disc } of body.fading) {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = css(scale(this.colorOf(packed[disc], false), 0.8));
+      ctx.fill(new Path2D(path));
+      if (alpha > 0.5) outline += path;
+    }
+    ctx.globalAlpha = 1;
     for (const bead of pile.beads) {
       const r = pile.radiusOf(bead);
       if (bead.y < -r) continue;
       this.disc(bead, r, this.colorOf(bead));
-      if (!resting.has(bead) || bead.y - r < skyline[Math.round(bead.x / COLUMN)] + 1) {
-        const d = (r * 2).toFixed(1);
-        const a = r.toFixed(1);
-        outline += `M${(bead.x - r).toFixed(1)} ${bead.y.toFixed(1)}a${a} ${a} 0 1 1 ${d} 0a${a} ${a} 0 1 1 -${d} 0Z`;
-      }
+      outline += circlePath(bead.x, bead.y, r);
     }
     this.inverse.style.clipPath = `path("${outline || 'M0 0'}")`;
-  }
-
-  /**
-   * How high the body reaches, column by column. It stops just below the centre
-   * of the top beads and is narrower than them, so they keep their round shoulders;
-   * next to a wall it goes all the way.
-   */
-  private skyline(resting: Set<Bead>): Float32Array {
-    const { pile } = this;
-    const tops = new Float32Array(Math.ceil(pile.width / COLUMN) + 1).fill(pile.height);
-    for (const bead of resting) {
-      const r = pile.radiusOf(bead);
-      // Lying on the floor it has nothing under it to fill.
-      if (bead.y + r > pile.height - 2) continue;
-      const nearWall = r + pile.radius * 0.8;
-      const left = bead.x < nearWall ? 0 : bead.x - r * 0.7;
-      const right = bead.x > pile.width - nearWall ? pile.width : bead.x + r * 0.7;
-      const last = Math.min(tops.length - 1, Math.ceil(right / COLUMN));
-      for (let i = Math.floor(left / COLUMN); i <= last; i++) tops[i] = Math.min(tops[i], bead.y + r * 0.3);
-    }
-    // Close the cracks narrower than a bead, up to their lower side.
-    const reach = Math.round((pile.radius * 1.1) / COLUMN);
-    const raised = slide(tops, reach, Math.min);
-    return slide(raised, reach, Math.max);
   }
 
   private disc(bead: Bead, r: number, color: Rgb): void {
@@ -509,16 +503,6 @@ export class DailyMotion {
 
 function scale([r, g, b]: Rgb, k: number): Rgb {
   return [Math.min(255, r * k), Math.min(255, g * k), Math.min(255, b * k)];
-}
-
-/** Lowest or highest value around each position, `reach` to each side. */
-function slide(values: Float32Array, reach: number, pick: (a: number, b: number) => number): Float32Array {
-  return values.map((_, i) => {
-    let best = values[i];
-    const last = Math.min(values.length - 1, i + reach);
-    for (let j = Math.max(0, i - reach); j <= last; j++) best = pick(best, values[j]);
-    return best;
-  });
 }
 
 function mix(a: Rgb, b: Rgb, t: number): Rgb {

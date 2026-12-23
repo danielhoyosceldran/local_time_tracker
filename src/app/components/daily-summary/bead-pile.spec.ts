@@ -1,7 +1,7 @@
 import { Bead, BeadPile } from './bead-pile';
 
 const bead = (index: number, x: number, y: number): Bead => ({
-  index, x, y, vx: 0, vy: 0, size: 1, state: 'free', lit: false, done: 0, ember: 0, glow: 0,
+  index, x, y, vx: 0, vy: 0, size: 1, state: 'free', landed: false, lit: false, done: 0, ember: 0, glow: 0,
 });
 
 describe('BeadPile', () => {
@@ -18,10 +18,9 @@ describe('BeadPile', () => {
   it('comes to rest inside the box, without overlaps, and stays asleep', () => {
     pile.stir();
     let steps = 0;
-    expect(pile.resting().size).toBe(0);
     while (!pile.calm && steps < 1200) { pile.step(); steps++; }
     expect(steps).toBeLessThan(1200);
-    expect(pile.resting().size).toBe(96);
+    expect(pile.beads.length).toBe(96);
     for (const a of pile.beads) {
       const r = pile.radiusOf(a);
       expect(a.x).toBeGreaterThanOrEqual(r - 0.5);

@@ -272,7 +272,9 @@ inventar curvas o duraciones nuevas:
   montón encendida en naranja; al completarse se enfría y cae la siguiente; al parar
   se apaga donde está. Al llegar al objetivo, una onda esmeralda sale de la última. En
   [daily-summary/](src/app/components/daily-summary/): `bead-pile.ts` (física pura,
-  testeada), `daily-motion.ts` (motor sin Angular, pinta en `<canvas>`; recibe el
+  testeada), `pile-body.ts` (relleno entre cuentas: cuellos y huecos, geometría pura,
+  testeada; se encoge a cero al separarse para que el contorno nunca salte),
+  `daily-motion.ts` (motor sin Angular, pinta en `<canvas>`; recibe el
   estado con `update()` cada segundo y anima solo la diferencia) y el componente,
   que dibuja el texto dos veces: la copia blanca (`inert`) se recorta al montón.
   Colores en `daily-summary.css`. Un cambio provocado con el teclado o con
