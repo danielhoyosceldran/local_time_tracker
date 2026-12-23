@@ -256,6 +256,12 @@ export const ca: Record<TranslationKey, string> = {
   'monthly.workedArea': 'Hores treballades (àrea)',
   'monthly.expectedHours': 'Hores esperades',
   'monthly.firstEntry': 'Primer registre',
+  'monthly.weeklyIntervals': 'Intervals setmanals',
+  'monthly.monthlyIntervals': 'Intervals mensuals',
+  'monthly.mode': 'Tipus de gràfic',
+  'monthly.modeHours': 'Hores treballades',
+  'monthly.modeIntervals': 'Intervals per hora del dia',
+  'monthly.intervalsLegend': 'Intervals treballats',
 
   // Pomodoro extras
   'pomodoro.working': 'Treballant',

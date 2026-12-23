@@ -254,6 +254,12 @@ export const en = {
   'monthly.workedArea': 'Hours worked (area)',
   'monthly.expectedHours': 'Expected hours',
   'monthly.firstEntry': 'First entry',
+  'monthly.weeklyIntervals': 'Weekly Intervals',
+  'monthly.monthlyIntervals': 'Monthly Intervals',
+  'monthly.mode': 'Chart type',
+  'monthly.modeHours': 'Hours worked',
+  'monthly.modeIntervals': 'Intervals by time of day',
+  'monthly.intervalsLegend': 'Worked intervals',
 
   // Pomodoro extras
   'pomodoro.working': 'Working',

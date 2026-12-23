@@ -256,6 +256,12 @@ export const es: Record<TranslationKey, string> = {
   'monthly.workedArea': 'Horas trabajadas (área)',
   'monthly.expectedHours': 'Horas esperadas',
   'monthly.firstEntry': 'Primer registro',
+  'monthly.weeklyIntervals': 'Intervalos semanales',
+  'monthly.monthlyIntervals': 'Intervalos mensuales',
+  'monthly.mode': 'Tipo de gráfico',
+  'monthly.modeHours': 'Horas trabajadas',
+  'monthly.modeIntervals': 'Intervalos por hora del día',
+  'monthly.intervalsLegend': 'Intervalos trabajados',
 
   // Pomodoro extras
   'pomodoro.working': 'Trabajando',

@@ -1,5 +1,5 @@
 // src/app/components/monthly-chart/monthly-chart.ts
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Subscription, interval } from 'rxjs';
@@ -11,12 +11,15 @@ import { SettingsService } from '../../services/settings.service';
 import { ExpectedHoursService } from '../../services/expected-hours.service';
 import { ThemeService } from '../../services/theme.service';
 import { cssVar } from '../../utils/css-var';
-import { formatHoursToTime } from '../../utils/format';
-import { TranslationService } from '../../i18n';
+import { DayInterval, splitIntervalsByDay } from '../../utils/day-intervals';
+import { formatClockTime, formatHoursToTime } from '../../utils/format';
+import { TranslationKey, TranslationService } from '../../i18n';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { EASE_OUT, EnterMotionDirective, prefersReducedMotion } from '../../shared/enter-motion.directive';
 
 type Period = 'week' | 'month' | 'year';
+/** 'hours': hours worked per bucket. 'intervals': at what time of each day. */
+type ChartMode = 'hours' | 'intervals';
 
 interface PeriodResult {
   labels: string[];
@@ -36,8 +39,8 @@ interface PeriodResult {
     <div class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white p-4 h-full flex flex-col overflow-y-auto">
       <div class="flex items-start justify-between mb-2 gap-2">
         <div class="flex items-center gap-1.5">
-          @for (p of [period()]; track p) {
-            <h3 appEnter="fade" class="text-slate-800 font-bold">{{ titleFor(p) }}</h3>
+          @for (key of [titleKey()]; track key) {
+            <h3 appEnter="fade" class="text-slate-800 font-bold">{{ key | t }}</h3>
           }
           <div class="relative group">
             <svg aria-hidden="true" class="w-3.5 h-3.5 text-slate-500 cursor-help" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -48,9 +51,9 @@ interface PeriodResult {
               group-hover:visible group-hover:opacity-100 group-hover:scale-100 group-hover:duration-150">
               <div class="flex items-center gap-2 mb-1">
                 <span class="inline-block w-3 h-1.5 rounded-sm bg-indigo-600"></span>
-                <span>{{ 'monthly.workedArea' | t }}</span>
+                <span>{{ (mode() === 'intervals' ? 'monthly.intervalsLegend' : 'monthly.workedArea') | t }}</span>
               </div>
-              @if (settings.showExpectedLine()) {
+              @if (mode() === 'hours' && settings.showExpectedLine()) {
                 <div class="flex items-center gap-2">
                   <span class="inline-block w-3 h-0.5 rounded-sm bg-indigo-300"></span>
                   <span>{{ 'monthly.expectedHours' | t }}</span>
@@ -63,14 +66,15 @@ interface PeriodResult {
             </div>
           </div>
         </div>
+        <div class="flex items-center gap-2 shrink-0">
         <!-- Period switch. The active look is a copy of the row clipped to the
              active button; moving the clip slides background and text together. -->
         <div #periodRow class="relative flex text-xs font-medium" role="group">
-          @for (p of periods; track p) {
+          @for (p of visiblePeriods(); track p) {
             <button
               type="button"
               (click)="setPeriod(p)"
-              [attr.aria-pressed]="period() === p"
+              [attr.aria-pressed]="activePeriod() === p"
               class="px-2.5 py-1 rounded-full text-slate-500 hover:text-slate-700 active:scale-95 transition"
             >{{ labelFor(p) }}</button>
           }
@@ -80,10 +84,33 @@ interface PeriodResult {
             [style.opacity]="indicatorClip() ? 1 : 0"
             [style.transition]="indicatorAnimated ? 'clip-path 250ms var(--ease-in-out)' : 'none'"
           >
-            @for (p of periods; track p) {
+            @for (p of visiblePeriods(); track p) {
               <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600">{{ labelFor(p) }}</span>
             }
           </div>
+        </div>
+        <!-- Last in the row so it stays put when the year button comes and goes. -->
+        <div class="flex border-l border-slate-200 pl-2" role="group" [attr.aria-label]="'monthly.mode' | t">
+          @for (m of modes; track m) {
+            <button
+              type="button"
+              (click)="setMode(m)"
+              [attr.aria-pressed]="mode() === m"
+              [attr.aria-label]="modeKey(m) | t"
+              [title]="modeKey(m) | t"
+              class="p-1 rounded-full active:scale-95 transition"
+              [ngClass]="mode() === m ? 'bg-indigo-50 text-indigo-600' : 'text-slate-500 hover:text-slate-700'"
+            >
+              <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                @if (m === 'hours') {
+                  <path d="M3 17l6-6 4 4 8-8"/>
+                } @else {
+                  <path d="M5 5v6M5 15v4M12 8v11M19 4v5M19 13v4"/>
+                }
+              </svg>
+            </button>
+          }
+        </div>
         </div>
       </div>
       <div #chartWrap class="relative flex-1 min-h-0">
@@ -92,7 +119,7 @@ interface PeriodResult {
           [data]="chartData"
           [options]="chartOptions"
           [plugins]="chartPlugins"
-          [type]="'line'"
+          [type]="chartType"
         ></canvas>
       </div>
     </div>
@@ -110,12 +137,26 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   formatHoursToTime = formatHoursToTime;
 
   readonly periods: Period[] = ['week', 'month', 'year'];
+  readonly modes: ChartMode[] = ['hours', 'intervals'];
   private static readonly PERIOD_STORAGE_KEY = 'monthlyChart.period';
+  private static readonly MODE_STORAGE_KEY = 'monthlyChart.mode';
   /** The line drawing itself in, left to right. */
   private static readonly DRAW_MS = 500;
   /** The previous period fading out above the new one. */
   private static readonly CROSSFADE_MS = 200;
   period = signal<Period>(this.loadPeriod());
+  mode = signal<ChartMode>(this.loadMode());
+  /** Intervals are drawn per day, so that mode has no year view. */
+  readonly visiblePeriods = computed(() =>
+    this.mode() === 'intervals' ? this.periods.filter(p => p !== 'year') : this.periods);
+  /** The period on screen: a chosen year shows as month in intervals mode, and comes back after it. */
+  readonly activePeriod = computed<Period>(() =>
+    this.visiblePeriods().includes(this.period()) ? this.period() : 'month');
+  readonly titleKey = computed<TranslationKey>(() => {
+    const p = this.activePeriod();
+    if (this.mode() === 'intervals') return p === 'week' ? 'monthly.weeklyIntervals' : 'monthly.monthlyIntervals';
+    return p === 'week' ? 'monthly.weeklyHours' : p === 'month' ? 'monthly.monthlyHours' : 'monthly.yearlyHours';
+  });
   worked = signal(0);
   expected = signal(0);
 
@@ -147,7 +188,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   private liveTickSub: Subscription | null = null;
   private runningSub: Subscription | null = null;
 
-  chartPlugins: Plugin<'line'>[] = [{
+  chartPlugins: Plugin[] = [{
     // Clips the datasets (not the axes) to the part already drawn in.
     id: 'drawIn',
     beforeDatasetsDraw: (chart) => {
@@ -188,56 +229,57 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     }
   }];
 
-  chartData: ChartConfiguration['data'] = {
-    labels: [],
-    datasets: [
-      {
-        label: 'Hours Worked',
-        data: [],
-        borderColor: cssVar('--tt-chart-line'),
-        backgroundColor: (ctx: any) => {
-          const chart = ctx.chart;
-          const { ctx: c, chartArea } = chart;
-          if (!chartArea) return cssVar('--tt-chart-fill-top');
-          const gradient = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-          gradient.addColorStop(0, cssVar('--tt-chart-fill-top'));
-          gradient.addColorStop(1, cssVar('--tt-chart-fill-bottom'));
-          return gradient;
-        },
-        borderWidth: 1.5,
-        tension: 0.2,
-        fill: true,
-        pointRadius: 3,
-        pointHoverRadius: 4,
-        pointBackgroundColor: cssVar('--tt-chart-line'),
-        order: 2
-      },
-      {
-        label: 'Target',
-        data: [],
-        borderColor: cssVar('--tt-chart-target'),
-        borderWidth: 1,
-        borderDash: [4, 4],
-        pointRadius: 0,
-        pointHoverRadius: 0,
-        fill: false,
-        order: 1
-      },
-      {
-        label: 'Expected',
-        data: [],
-        borderColor: cssVar('--tt-chart-expected'),
-        backgroundColor: 'transparent',
-        borderWidth: 1,
-        tension: 0.2,
-        pointRadius: 0,
-        pointHoverRadius: 3,
-        pointBackgroundColor: cssVar('--tt-chart-expected-point'),
-        fill: false,
-        order: 0
-      }
-    ]
-  };
+  /** Styling of the 'hours' datasets; refresh() fills in the data. */
+  private readonly hoursDatasets: ChartConfiguration<'line'>['data']['datasets'] = [
+  {
+    label: 'Hours Worked',
+    data: [],
+    borderColor: cssVar('--tt-chart-line'),
+    backgroundColor: (ctx: any) => {
+      const chart = ctx.chart;
+      const { ctx: c, chartArea } = chart;
+      if (!chartArea) return cssVar('--tt-chart-fill-top');
+      const gradient = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+      gradient.addColorStop(0, cssVar('--tt-chart-fill-top'));
+      gradient.addColorStop(1, cssVar('--tt-chart-fill-bottom'));
+      return gradient;
+    },
+    borderWidth: 1.5,
+    tension: 0.2,
+    fill: true,
+    pointRadius: 3,
+    pointHoverRadius: 4,
+    pointBackgroundColor: cssVar('--tt-chart-line'),
+    order: 2
+  },
+  {
+    label: 'Target',
+    data: [],
+    borderColor: cssVar('--tt-chart-target'),
+    borderWidth: 1,
+    borderDash: [4, 4],
+    pointRadius: 0,
+    pointHoverRadius: 0,
+    fill: false,
+    order: 1
+  },
+  {
+    label: 'Expected',
+    data: [],
+    borderColor: cssVar('--tt-chart-expected'),
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    tension: 0.2,
+    pointRadius: 0,
+    pointHoverRadius: 3,
+    pointBackgroundColor: cssVar('--tt-chart-expected-point'),
+    fill: false,
+    order: 0
+  }
+  ];
+
+  chartType: 'line' | 'bar' = 'line';
+  chartData: ChartConfiguration['data'] = { labels: [], datasets: [] };
 
   chartOptions: ChartConfiguration['options'] = this.buildChartOptions();
 
@@ -249,6 +291,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     const reduceMotion =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    const intervals = this.mode() === 'intervals';
     return {
       responsive: true,
       maintainAspectRatio: false,
@@ -262,9 +305,11 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
       scales: {
         y: {
           beginAtZero: true,
+          ...(intervals ? { min: 0, max: 24 } : {}),
           ticks: {
             color: tickColor,
-            callback: (value) => formatHoursToTime(Number(value))
+            ...(intervals ? { stepSize: 4, autoSkip: false } : {}),
+            callback: (value) => intervals ? this.formatHourOfDay(Number(value)) : formatHoursToTime(Number(value))
           },
           grid: { color: gridColor }
         },
@@ -282,7 +327,11 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
           titleColor: tooltipText,
           bodyColor: tooltipText,
           callbacks: {
-            label: (context) => formatHoursToTime(context.parsed.y ?? 0)
+            label: (context) => {
+              if (!intervals) return formatHoursToTime(context.parsed.y ?? 0);
+              const [start, end] = (context.raw as { y: [number, number] }).y;
+              return `${this.formatHourOfDay(start)} – ${this.formatHourOfDay(end)}`;
+            }
           }
         }
       }
@@ -311,6 +360,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
       // re-run when the settings change
       this.settings.showExpectedLine();
       this.settings.truncateWorkedAtToday();
+      this.settings.timeFormat();
       this.refresh();
     });
 
@@ -345,12 +395,29 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   }
 
   setPeriod(p: Period): void {
-    if (p === this.period()) return;
+    if (p === this.activePeriod()) return;
     this.period.set(p);
     this.placeIndicator();
     try {
       localStorage.setItem(MonthlyChartComponent.PERIOD_STORAGE_KEY, p);
     } catch {}
+    this.redraw();
+  }
+
+  setMode(m: ChartMode): void {
+    if (m === this.mode()) return;
+    this.mode.set(m);
+    try {
+      localStorage.setItem(MonthlyChartComponent.MODE_STORAGE_KEY, m);
+    } catch {}
+    this.chartOptions = this.buildChartOptions();
+    this.redraw();
+    // The year button comes or goes with the mode: measure once it has.
+    afterNextRender(() => this.placeIndicator(), { injector: this.injector });
+  }
+
+  /** Swap to another period or mode. */
+  private redraw(): void {
     // Bucket counts (7/31/53) and the y range differ between periods, so a
     // Chart.js morph would scramble the points. Instead the old chart fades
     // out on top while the new line draws itself in underneath.
@@ -426,7 +493,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   private placeIndicator(): void {
     const row = this.periodRow?.()?.nativeElement;
     if (!row) return;
-    const btn = row.querySelectorAll<HTMLElement>('button')[this.periods.indexOf(this.period())];
+    const btn = row.querySelectorAll<HTMLElement>('button')[this.visiblePeriods().indexOf(this.activePeriod())];
     if (!btn || !row.offsetWidth) return;
     const left = btn.offsetLeft;
     const right = row.offsetWidth - left - btn.offsetWidth;
@@ -434,7 +501,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   }
 
   private updateLiveTick(): void {
-    const shouldRun = this.runningEntry !== null && this.period() !== 'year';
+    const shouldRun = this.runningEntry !== null && this.activePeriod() !== 'year';
     if (shouldRun && !this.liveTickSub) {
       this.liveTickSub = interval(5 * 60 * 1000).subscribe(() => this.refresh());
     } else if (!shouldRun && this.liveTickSub) {
@@ -451,43 +518,53 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     return 'month';
   }
 
+  private loadMode(): ChartMode {
+    try {
+      if (localStorage.getItem(MonthlyChartComponent.MODE_STORAGE_KEY) === 'intervals') return 'intervals';
+    } catch {}
+    return 'hours';
+  }
+
+  modeKey(m: ChartMode): TranslationKey {
+    return m === 'intervals' ? 'monthly.modeIntervals' : 'monthly.modeHours';
+  }
+
   labelFor(p: Period): string {
     return p === 'week' ? this.translation.t('monthly.week')
       : p === 'month' ? this.translation.t('monthly.month')
       : this.translation.t('monthly.year');
   }
 
-  titleFor(p: Period): string {
-    return p === 'week' ? this.translation.t('monthly.weeklyHours')
-      : p === 'month' ? this.translation.t('monthly.monthlyHours')
-      : this.translation.t('monthly.yearlyHours');
-  }
-
   private refresh(): void {
-    const result = this.computeForPeriod(this.period(), this.latestEntries);
-    const target = this.targetPerUnit(this.period());
+    if (this.mode() === 'intervals') {
+      this.refreshIntervals();
+      return;
+    }
+    const period = this.activePeriod();
+    const result = this.computeForPeriod(period, this.latestEntries);
+    const target = this.targetPerUnit(period);
 
     this.worked.set(result.worked);
     this.expected.set(result.expected);
     this.firstEntryBucketIndex = result.firstEntryBucketIndex;
 
+    this.chartType = 'line';
     this.chartData = {
-      ...this.chartData,
       labels: result.labels,
       datasets: [
         {
-          ...this.chartData.datasets![0],
+          ...this.hoursDatasets[0],
           borderColor: cssVar('--tt-chart-line'),
           pointBackgroundColor: cssVar('--tt-chart-line'),
           data: result.data
         },
         {
-          ...this.chartData.datasets![1],
+          ...this.hoursDatasets[1],
           borderColor: cssVar('--tt-chart-target'),
           data: result.labels.map(() => target)
         },
         {
-          ...this.chartData.datasets![2],
+          ...this.hoursDatasets[2],
           borderColor: cssVar('--tt-chart-expected'),
           pointBackgroundColor: cssVar('--tt-chart-expected-point'),
           data: result.expectedPerBucket,
@@ -497,6 +574,50 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     };
     // chartData/chartOptions are plain fields; flag the OnPush view so the canvas input updates.
     this.cdr.markForCheck();
+  }
+
+  /** One floating bar per worked interval, from its start to its end time. */
+  private refreshIntervals(): void {
+    const now = new Date();
+    const week = this.activePeriod() === 'week';
+    const firstDay = week
+      ? this.settings.getWeekBoundaries(now).start
+      : new Date(now.getFullYear(), now.getMonth(), 1);
+    const dayCount = week ? 7 : new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const labels = Array.from({ length: dayCount }, (_, i) => week
+      ? this.translation.t(('day.abbr.' + ((firstDay.getDay() + i) % 7)) as TranslationKey)
+      : String(i + 1));
+
+    const worked: { startTime: number; endTime: number }[] = [...this.latestEntries];
+    if (this.runningEntry) {
+      worked.push({ startTime: this.runningEntry.startTime, endTime: now.getTime() });
+    }
+    const pieces = splitIntervalsByDay(worked, firstDay, dayCount);
+
+    this.firstEntryBucketIndex = null;
+    this.chartType = 'bar';
+    this.chartData = {
+      labels,
+      datasets: [{
+        type: 'bar',
+        // Several bars share a day, so each names its day instead of relying on its index.
+        data: pieces.map((p: DayInterval) => ({ x: labels[p.day], y: [p.start, p.end] })) as any,
+        backgroundColor: cssVar('--tt-chart-line'),
+        maxBarThickness: 5,
+        minBarLength: 2,
+        borderRadius: 1.5,
+        borderSkipped: false,
+      }],
+    };
+    this.cdr.markForCheck();
+  }
+
+  /** Clock label for decimal hours of a day; the end of the day reads 24:00 in 24h format. */
+  private formatHourOfDay(hours: number): string {
+    const format = this.settings.timeFormat();
+    const minutes = Math.floor(hours * 60 + 1e-6);
+    if (minutes >= 24 * 60 && format === '24h') return '24:00';
+    return formatClockTime(new Date(2000, 0, 1, 0, minutes), format);
   }
 
   private targetPerUnit(p: Period): number {

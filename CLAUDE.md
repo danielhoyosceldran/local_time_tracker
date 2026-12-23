@@ -37,7 +37,7 @@ usuario (jornada, comida, redondeo, pomodoro, recordatorio, calendario, idioma,
 tema, antigüedad y sus felicitaciones…).
 
 **Qué NO se incluye (estado de vista / interno, no es configuración):** el periodo
-del gráfico (`monthlyChart.period`), el seguimiento de release notes
+del gráfico y su modo (`monthlyChart.period`, `monthlyChart.mode`), el seguimiento de release notes
 (`release-notes-*`) y el estado en memoria de pestañas.
 
 **Claves locales del dispositivo (nunca en backup ni en la nube):** `tt.deviceId`,
