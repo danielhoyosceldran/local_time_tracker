@@ -231,7 +231,7 @@ conjunto de utilidades Tailwind que usa la app. Si usas clases estándar
 ## Animaciones
 
 Tailwind + CSS + Web Animations API; `gsap` solo para lo que CSS no resuelve bien
-(hoy, el pomodoro y el progreso diario). Reutiliza esto en vez de
+(hoy, el pomodoro y el progreso diario y semanal). Reutiliza esto en vez de
 inventar curvas o duraciones nuevas:
 
 - **Curvas** (tokens en [src/styles.css](src/styles.css), en Tailwind como
@@ -281,6 +281,14 @@ inventar curvas o duraciones nuevas:
   movimiento reducido salta al reposo (`settle()`). `?daily` reproduce una jornada
   entera en 45 s, sin guardar nada. No animes con GSAP elementos ocultos
   (`display: none`, vistas de móvil): los puede dejar desordenados en el DOM.
+- **Progreso semanal** (GSAP): el diseño de barras de siempre, con gestos en
+  [week-motion.ts](src/app/components/weekly-summary/week-motion.ts): las barras
+  suben al cargar, rebotan al pasar el ratón (y sus vecinas), al empezar/parar y
+  al cubrir un día; al cubrir la semana las recorre una ola. GSAP solo mueve el
+  envoltorio `[data-bar]`; la altura (dato) la pone la plantilla. Las horas de más
+  de cada día son una barra aparte sobre la completa, separada 2px. Con el timer
+  en marcha, la barra superior de hoy hierve levemente (`.boil`, solo CSS:
+  burbujas y borboteo de la superficie). Teclado: sin movimiento.
 - **Cambios de estado** (contenido que sustituye a otro): directiva `appEnter`
   ([enter-motion.directive.ts](src/app/shared/enter-motion.directive.ts),
   presets `swap`/`fade`/`reveal`/`pop`). No se ejecuta en la carga inicial ni si
