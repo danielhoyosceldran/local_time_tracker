@@ -1,0 +1,147 @@
+<div #card class="card relative h-full rounded-2xl overflow-hidden isolate bg-slate-900">
+  <div data-face="tide-back" aria-hidden="true" class="invisible absolute inset-0 bg-[var(--tide)]">
+    <div class="absolute inset-0 bg-slate-900/60"></div>
+  </div>
+
+  <div data-face="live" class="face relative h-full">
+    <ng-container [ngTemplateOutlet]="content" />
+  </div>
+
+  <!-- Colour-inverted copy, clipped to the water by Tide. -->
+  <div
+    data-face="tide"
+    aria-hidden="true"
+    inert
+    class="face invisible absolute inset-0 bg-[var(--tide)] pointer-events-none"
+  >
+    <ng-container [ngTemplateOutlet]="content" />
+  </div>
+
+  <span class="sr-only" role="status">{{ announcement() }}</span>
+</div>
+
+<ng-template #content>
+  <div class="h-full p-3 flex flex-col overflow-y-auto text-[var(--ink)] select-none">
+    <div class="flex items-center gap-1.5 mb-1">
+      <svg
+        data-part="clock"
+        aria-hidden="true"
+        class="w-4 h-4 text-[var(--ink-soft)]"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        viewBox="0 0 24 24"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 12l3 3" />
+        <path data-part="clock-hand" d="M12 12V7.5" />
+      </svg>
+      <h3 data-part="title" class="font-bold text-sm">{{ 'pomodoro.title' | t }}</h3>
+    </div>
+
+    <div class="flex justify-center mb-1">
+      <div
+        data-part="modes"
+        role="group"
+        [attr.aria-label]="'pomodoro.title' | t"
+        class="modes relative p-0.5 rounded-full text-xs font-bold uppercase tracking-wider"
+      >
+        <div class="grid grid-cols-2">
+          <button
+            type="button"
+            data-part="mode-work"
+            class="relative px-3 py-0.5 rounded-full uppercase text-[var(--ink-soft)] cursor-pointer outline-none before:absolute before:inset-x-0 before:-inset-y-2"
+            [attr.aria-pressed]="phase() === 'work'"
+            (click)="setPhase('work', $event)"
+          >
+            {{ 'pomodoro.work' | t }}
+          </button>
+          <button
+            type="button"
+            data-part="mode-break"
+            class="relative px-3 py-0.5 rounded-full uppercase text-[var(--ink-soft)] cursor-pointer outline-none before:absolute before:inset-x-0 before:-inset-y-2"
+            [attr.aria-pressed]="phase() === 'break'"
+            (click)="setPhase('break', $event)"
+          >
+            {{ 'pomodoro.break' | t }}
+          </button>
+        </div>
+        <div
+          data-part="pill"
+          aria-hidden="true"
+          class="absolute inset-0.5 grid grid-cols-2 rounded-full bg-[var(--ink)] text-[var(--paper)] pointer-events-none"
+        >
+          <span class="px-3 py-0.5 text-center">{{ 'pomodoro.work' | t }}</span>
+          <span class="px-3 py-0.5 text-center">{{ 'pomodoro.break' | t }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex-1 flex items-center justify-center">
+      <div role="timer" [attr.aria-label]="displayTime()">
+        <div
+          data-part="digits"
+          aria-hidden="true"
+          class="flex text-6xl font-extrabold font-mono leading-none"
+        >
+          <span data-slot class="slot"></span>
+          <span data-slot class="slot"></span>
+          <span data-slot class="slot"></span>
+          <span data-slot class="slot"></span>
+          <span data-slot class="slot"></span>
+          <span data-slot class="slot"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-center gap-3 mb-1">
+      <div data-part="toggle-wrap">
+        <button
+          type="button"
+          data-part="toggle"
+          class="btn relative block p-2 rounded-xl cursor-pointer outline-none"
+          [attr.aria-label]="(running() ? 'pomodoro.pause' : 'pomodoro.start') | t"
+          (click)="toggleRunning($event)"
+        >
+          <span data-part="toggle-glow" class="glow absolute inset-0 rounded-xl opacity-0"></span>
+          <span data-part="toggle-hover" class="relative block">
+            <svg aria-hidden="true" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+              <polygon data-part="icon-0" points="8,5 13.5,8.5 13.5,15.5 8,19" />
+              <polygon data-part="icon-1" points="13.5,8.5 19,12 19,12 13.5,15.5" />
+            </svg>
+          </span>
+        </button>
+      </div>
+      <div data-part="reset-wrap">
+        <button
+          type="button"
+          data-part="reset"
+          class="btn relative block p-2 rounded-xl cursor-pointer outline-none"
+          [attr.aria-label]="'common.reset' | t"
+          (click)="reset($event)"
+        >
+          <span data-part="reset-glow" class="glow absolute inset-0 rounded-xl opacity-0"></span>
+          <span data-part="reset-hover" class="relative block">
+            <svg
+              data-part="reset-spin"
+              aria-hidden="true"
+              class="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+              />
+            </svg>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+</ng-template>

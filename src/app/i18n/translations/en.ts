@@ -265,6 +265,8 @@ export const en = {
   'monthly.backToCurrent': 'Back to today',
 
   // Pomodoro extras
+  'pomodoro.workDone': 'Work session complete',
+  'pomodoro.breakDone': 'Break complete',
   'pomodoro.working': 'Working',
   'pomodoro.breakTitle': 'Pomodoro - Break time!',
   'pomodoro.breakBody': 'Take a {min} min break.',

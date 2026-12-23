@@ -6,35 +6,28 @@ import {
   effect,
   ElementRef,
   inject,
-  Injector,
+  NgZone,
   OnDestroy,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { CommonModule, NgTemplateOutlet } from '@angular/common';
-import { animate, type AnimationPlaybackControls } from 'motion';
+import { NgTemplateOutlet } from '@angular/common';
 import { NotificationService } from '../../services/notification.service';
 import { FaviconService } from '../../services/favicon.service';
 import { PomodoroSettingsService } from '../../services/pomodoro-settings.service';
 import { playSound } from '../../shared/sounds';
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import { RollDigitsDirective } from '../../shared/roll-digits.directive';
 import { TranslationService } from '../../i18n';
+import { PomodoroMotion } from './pomodoro-motion';
 
 type PomodoroPhase = 'work' | 'break';
 
 const POMODORO_STATE_KEY = 'timeTrackerPomodoroState';
 
-/** Mirrors --ease-out in styles.css: the reveal is an entrance. */
-const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
-/** Growing to cover the whole tile; shrinking back (undo) is quicker. */
-const REVEAL_MS = 400;
-const UNREVEAL_MS = 250;
-/** prefers-reduced-motion: the new face fades in instead of growing. */
-const FADE_MS = 200;
-
-interface Origin { x: number; y: number }
+/** How long the finished session stays on screen before the next one shows. */
+const CELEBRATION_MS = 2400;
 
 interface PomodoroState {
   phase: PomodoroPhase;
@@ -48,165 +41,28 @@ interface PomodoroState {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-pomodoro-timer',
   standalone: true,
-  imports: [CommonModule, NgTemplateOutlet, TranslatePipe, RollDigitsDirective],
-  template: `
-    <!-- Two layers of the same face: the base shows shownPhase(); when the
-         mode changes, the target face is laid on top and uncovered by a
-         circle growing from the button that changed it. -->
-    <div #card class="relative h-full rounded-2xl overflow-hidden isolate">
-      <div class="h-full p-3 flex flex-col overflow-y-auto" [ngClass]="bgFor(shownPhase())">
-        <ng-container *ngTemplateOutlet="face; context: { $implicit: shownPhase(), live: true }" />
-      </div>
-
-      @if (overlayPhase(); as op) {
-        <div
-          #overlay
-          class="absolute inset-0 z-10 p-3 flex flex-col overflow-hidden pointer-events-none"
-          [ngClass]="bgFor(op)"
-          [style.clip-path]="overlayStartClip"
-          [style.opacity]="overlayStartOpacity"
-          aria-hidden="true"
-          inert
-        >
-          <ng-container *ngTemplateOutlet="face; context: { $implicit: op, live: false }" />
-        </div>
-      }
-    </div>
-
-    <ng-template #face let-p let-live="live">
-      <div class="flex items-center gap-1.5 mb-1">
-        <svg aria-hidden="true" class="w-4 h-4 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-        </svg>
-        <h3 class="font-bold text-sm text-white">{{ 'pomodoro.title' | t }}</h3>
-      </div>
-
-      <!-- The mode control lives only in the live layer and sits above the
-           overlay (z-20), so its selection slides while the colour floods out
-           underneath. The overlay keeps an invisible copy for layout. -->
-      <div class="flex justify-center mb-1" [class.invisible]="!live" [class.relative]="live" [class.z-20]="live">
-        @if (running()) {
-          <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-white">
-            {{ phase() === 'work' ? ('pomodoro.working' | t) : ('pomodoro.break' | t) }}
-          </span>
-        } @else {
-          <!-- Segmented control: an "active" copy of the labels sits on top,
-               clipped to the selected half, and the clip slides, so text and
-               pill change together with no colour fades. The pill is white in
-               both themes because the tile is always dark or green. -->
-          <div
-            role="group"
-            [attr.aria-label]="'pomodoro.title' | t"
-            class="relative p-0.5 rounded-full border border-white/20 text-xs font-bold uppercase tracking-wider"
-          >
-            <div class="grid grid-cols-2">
-              <button
-                type="button"
-                [attr.tabindex]="live ? null : -1"
-                [attr.aria-pressed]="phase() === 'work'"
-                (click)="setPhase('work', $event)"
-                class="px-3 py-0.5 rounded-full text-white/60 transition-colors hover:text-white"
-              >{{ 'pomodoro.work' | t }}</button>
-              <button
-                type="button"
-                [attr.tabindex]="live ? null : -1"
-                [attr.aria-pressed]="phase() === 'break'"
-                (click)="setPhase('break', $event)"
-                class="px-3 py-0.5 rounded-full text-white/60 transition-colors hover:text-white"
-              >{{ 'pomodoro.break' | t }}</button>
-            </div>
-            <div
-              aria-hidden="true"
-              class="absolute inset-0.5 grid grid-cols-2 rounded-full bg-[#fff] text-[#0f172a] shadow-sm pointer-events-none"
-              [class.tt-seg-clip]="!instantSegment()"
-              [style.clip-path]="phase() === 'work' ? 'inset(0 50% 0 0 round 9999px)' : 'inset(0 0 0 50% round 9999px)'"
-            >
-              <span class="px-3 py-0.5 text-center">{{ 'pomodoro.work' | t }}</span>
-              <span class="px-3 py-0.5 text-center">{{ 'pomodoro.break' | t }}</span>
-            </div>
-          </div>
-        }
-      </div>
-
-      <div class="flex-1 flex items-center justify-center">
-        <div class="text-6xl font-extrabold font-mono text-white leading-none"
-          [appRollDigits]="timeFor(p)" tick="down"
-        ></div>
-      </div>
-
-      <div class="flex justify-center gap-3 mb-1">
-        <button
-          [attr.aria-label]="(running() ? 'pomodoro.pause' : 'pomodoro.start') | t"
-          [attr.tabindex]="live ? null : -1"
-          (click)="toggleRunning()"
-          class="p-2 rounded-xl bg-white/20 backdrop-blur-sm hover:bg-white/30 active:scale-95 transition text-white"
-        >
-          @if (running()) {
-            <svg aria-hidden="true" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/>
-            </svg>
-          } @else {
-            <svg aria-hidden="true" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M8 5v14l11-7z"/>
-            </svg>
-          }
-        </button>
-        <button [attr.aria-label]="'common.reset' | t"
-          [attr.tabindex]="live ? null : -1"
-          (click)="reset()"
-          class="p-2 rounded-xl bg-white/20 backdrop-blur-sm hover:bg-white/30 active:scale-95 transition text-white"
-        >
-          <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-          </svg>
-        </button>
-      </div>
-    </ng-template>
-  `,
+  imports: [NgTemplateOutlet, TranslatePipe],
+  templateUrl: './pomodoro-timer.html',
+  styleUrl: './pomodoro-timer.css',
 })
 export class PomodoroTimerComponent implements OnInit, OnDestroy {
   private notifications = inject(NotificationService);
   private favicon = inject(FaviconService);
   private settings = inject(PomodoroSettingsService);
   private translation = inject(TranslationService);
-  private injector = inject(Injector);
+  private zone = inject(NgZone);
 
   phase            = signal<PomodoroPhase>('work');
   running          = signal(false);
   remainingSeconds = signal(this.settings.workMinutes() * 60);
-
-  /** Face painted by the base layer; lags phase() while a reveal runs. */
-  shownPhase   = signal<PomodoroPhase>('work');
-  /** Face being uncovered on top of the base, or null when idle. */
-  overlayPhase = signal<PomodoroPhase | null>(null);
-  /** Keyboard changes are instant, the mode control included. */
-  instantSegment = signal(false);
-
-  /** First-frame style of a freshly mounted overlay, so it never flashes. */
-  overlayStartClip: string | null = null;
-  overlayStartOpacity: number | null = null;
+  announcement     = signal('');
 
   private card = viewChild.required<ElementRef<HTMLElement>>('card');
-  private overlay = viewChild<ElementRef<HTMLElement>>('overlay');
-  private revealOrigin: Origin = { x: 0, y: 0 };
-  private revealRadius = 0;
-  private revealAnim: AnimationPlaybackControls | null = null;
-  /** Bumped on every new reveal step so a stale completion does nothing. */
-  private revealToken = 0;
+  private motion?: PomodoroMotion;
+  private celebration: ReturnType<typeof setTimeout> | null = null;
 
   private intervalId: ReturnType<typeof setInterval> | null = null;
   private endTime: number | null = null;
-
-  bgFor(p: PomodoroPhase): string {
-    return p === 'work' ? 'bg-slate-900' : 'bg-emerald-500';
-  }
-
-  /** The live countdown for the current phase, the full length for the other. */
-  timeFor(p: PomodoroPhase): string {
-    if (p === this.phase()) return this.displayTime();
-    const min = p === 'work' ? this.settings.workMinutes() : this.settings.breakMinutes();
-    return `${min.toString().padStart(2, '0')}:00`;
-  }
 
   displayTime = computed(() => {
     const total = this.remainingSeconds();
@@ -216,13 +72,29 @@ export class PomodoroTimerComponent implements OnInit, OnDestroy {
   });
 
   constructor() {
-    // If settings change while idle, reflect them in the countdown.
+    // If the durations change while stopped, reflect them in the countdown.
+    let work = this.settings.workMinutes();
+    let rest = this.settings.breakMinutes();
     effect(() => {
       const w = this.settings.workMinutes();
       const b = this.settings.breakMinutes();
-      if (!this.running()) {
-        this.remainingSeconds.set((this.phase() === 'work' ? w : b) * 60);
-      }
+      if (w === work && b === rest) return;
+      [work, rest] = [w, b];
+      untracked(() => {
+        if (this.running()) return;
+        this.remainingSeconds.set(this.totalSeconds());
+        this.animate(motion => motion.reset(this.clockText()));
+      });
+    });
+
+    afterNextRender(() => {
+      this.zone.runOutsideAngular(() => {
+        this.motion = new PomodoroMotion(this.card().nativeElement, this.clockText(), this.phase());
+        const running = this.running();
+        if (running || this.remainingSeconds() < this.totalSeconds()) {
+          this.motion.resume(running, this.progress());
+        }
+      });
     });
   }
 
@@ -232,7 +104,6 @@ export class PomodoroTimerComponent implements OnInit, OnDestroy {
     try {
       const state: PomodoroState = JSON.parse(raw);
       this.phase.set(state.phase);
-      this.shownPhase.set(state.phase);
       state.phase === 'work' ? this.favicon.setWork() : this.favicon.setBreak();
       if (state.running) {
         const endTime = state.endTime ?? (state.timestamp + state.remainingSeconds * 1000);
@@ -243,8 +114,7 @@ export class PomodoroTimerComponent implements OnInit, OnDestroy {
           this.startTimer();
           this.running.set(true);
         } else {
-          this.switchPhase(false);
-          this.shownPhase.set(this.phase());
+          this.switchPhase();
         }
       } else {
         this.remainingSeconds.set(state.remainingSeconds);
@@ -256,147 +126,101 @@ export class PomodoroTimerComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.clearTimer();
-    this.revealAnim?.stop();
+    this.clearCelebration();
+    this.motion?.destroy();
   }
 
-  toggleRunning(): void {
+  toggleRunning(event?: MouseEvent): void {
+    // The button shows "play" while celebrating, but the next session already
+    // runs: the click only skips to it, it must not pause it.
+    if (this.celebration !== null) return this.endCelebration();
     if (this.running()) {
       this.clearTimer();
       this.endTime = null;
       this.running.set(false);
       this.saveState();
+      this.animate(motion => motion.pause(), event);
     } else {
       this.notifications.requestPermission();
+      this.announcement.set('');
       this.endTime = Date.now() + this.remainingSeconds() * 1000;
       this.startTimer();
       this.running.set(true);
       this.saveState();
+      this.animate(motion => motion.start(this.progress()), event);
     }
   }
 
-  reset(): void {
+  reset(event?: MouseEvent): void {
+    this.endCelebration();
     this.clearTimer();
     this.endTime = null;
     this.running.set(false);
-    this.remainingSeconds.set(
-      this.phase() === 'work' ? this.settings.workMinutes() * 60 : this.settings.breakMinutes() * 60
-    );
+    this.announcement.set('');
+    this.remainingSeconds.set(this.totalSeconds());
     this.saveState();
+    this.animate(motion => motion.reset(this.clockText()), event);
   }
 
   setPhase(p: PomodoroPhase, event?: MouseEvent): void {
+    this.endCelebration();
     if (p === this.phase()) return;
-    this.phase.set(p);
-    this.remainingSeconds.set(
-      p === 'work' ? this.settings.workMinutes() * 60 : this.settings.breakMinutes() * 60
-    );
+    this.clearTimer();
     this.endTime = null;
+    this.running.set(false);
+    this.announcement.set('');
+    this.phase.set(p);
+    this.remainingSeconds.set(this.totalSeconds());
     p === 'work' ? this.favicon.setWork() : this.favicon.setBreak();
     this.saveState();
-
-    // detail === 0: activated from the keyboard, which never animates.
-    const button = event?.currentTarget as HTMLElement | undefined;
-    if (!event || event.detail === 0 || !button) {
-      this.instantSegment.set(true);
-      this.showInstantly();
-      return;
-    }
-    this.instantSegment.set(false);
-    const b = button.getBoundingClientRect();
-    this.transitionTo(p, { x: b.left + b.width / 2, y: b.top + b.height / 2 });
+    this.animate(motion => motion.changeMode(p, this.clockText()), event);
   }
 
-  // ── Circular reveal ────────────────────────────────────────────────────
-  //
-  // The target face is mounted on top of the base and clipped to a circle
-  // centred on the trigger, which grows until it covers the farthest corner.
-  // Changing mode again mid-reveal retargets from the current radius: back to
-  // the base face shrinks the circle, forward again regrows it.
-
-  private transitionTo(target: PomodoroPhase, origin: Origin | null): void {
-    const overlay = this.overlayPhase();
-    if (overlay !== null) {
-      if (target === this.shownPhase()) this.runReveal(false);
-      else if (target === overlay) this.runReveal(true);
-      return;
-    }
-    if (target === this.shownPhase()) return;
-    if (typeof document !== 'undefined' && document.hidden) {
-      this.showInstantly();
-      return;
-    }
-
-    const card = this.card().nativeElement.getBoundingClientRect();
-    const o = origin
-      ? { x: origin.x - card.left, y: origin.y - card.top }
-      : { x: card.width / 2, y: card.height / 2 };
-    this.revealOrigin = o;
-    this.revealRadius = Math.ceil(Math.max(
-      Math.hypot(o.x, o.y),
-      Math.hypot(card.width - o.x, o.y),
-      Math.hypot(o.x, card.height - o.y),
-      Math.hypot(card.width - o.x, card.height - o.y),
-    ));
-
-    const reduce = this.prefersReducedMotion();
-    this.overlayStartClip = reduce ? null : this.clip(0);
-    this.overlayStartOpacity = reduce ? 0 : null;
-    this.overlayPhase.set(target);
-    afterNextRender(() => this.runReveal(true), { injector: this.injector });
+  private totalSeconds(): number {
+    const min = this.phase() === 'work' ? this.settings.workMinutes() : this.settings.breakMinutes();
+    return min * 60;
   }
 
-  private runReveal(grow: boolean): void {
-    const el = this.overlay()?.nativeElement;
-    if (!el) return;
-    const token = ++this.revealToken;
-    const reduce = this.prefersReducedMotion();
+  private progress(): number {
+    const total = this.totalSeconds();
+    return total ? Math.min(1, Math.max(0, 1 - this.remainingSeconds() / total)) : 0;
+  }
 
-    // Read where the circle is now before stopping, so a retarget is seamless.
-    const style = getComputedStyle(el);
-    this.revealAnim?.stop();
+  /** One character per slot of the clock; unused leading slots stay blank. */
+  private clockText(): string {
+    return this.displayTime().padStart(6, ' ');
+  }
 
-    if (reduce) {
-      const from = parseFloat(style.opacity) || 0;
-      this.revealAnim = animate(el, { opacity: [from, grow ? 1 : 0] }, { duration: FADE_MS / 1000, ease: EASE_OUT });
-    } else {
-      const current = /circle\(\s*([\d.]+)px/.exec(style.clipPath);
-      const from = current ? parseFloat(current[1]) : 0;
-      const to = grow ? this.revealRadius : 0;
-      const full = grow ? REVEAL_MS : UNREVEAL_MS;
-      // Keep the speed: a retarget from halfway takes about half the time.
-      const share = this.revealRadius ? Math.abs(to - from) / this.revealRadius : 1;
-      const ms = Math.max(120, full * share);
-      this.revealAnim = animate(
-        el,
-        { clipPath: [this.clip(from), this.clip(to)] },
-        { duration: ms / 1000, ease: EASE_OUT },
-      );
-    }
-
-    this.revealAnim.finished.then(() => {
-      if (token !== this.revealToken) return;
-      this.revealAnim = null;
-      const overlay = this.overlayPhase();
-      if (grow && overlay) this.shownPhase.set(overlay);
-      this.overlayPhase.set(null);
+  /** A click with detail 0 comes from the keyboard. */
+  private animate(run: (motion: PomodoroMotion) => void, event?: MouseEvent): void {
+    this.zone.runOutsideAngular(() => {
+      const motion = this.motion;
+      if (!motion) return;
+      if (event?.detail === 0) motion.instantly(() => run(motion));
+      else run(motion);
     });
   }
 
-  /** Jump straight to phase(), cancelling any reveal in flight. */
-  private showInstantly(): void {
-    this.revealToken++;
-    this.revealAnim?.stop();
-    this.revealAnim = null;
-    this.overlayPhase.set(null);
-    this.shownPhase.set(this.phase());
+  /** Fill the card for the finished session, then hand over to the next one. */
+  private celebrate(): void {
+    this.clearCelebration();
+    this.animate(motion => {
+      motion.tick('00:00'.padStart(6, ' '), 1, 0);
+      motion.complete();
+    });
+    this.celebration = setTimeout(() => this.endCelebration(), CELEBRATION_MS);
   }
 
-  private clip(r: number): string {
-    return `circle(${r}px at ${this.revealOrigin.x}px ${this.revealOrigin.y}px)`;
+  private endCelebration(): void {
+    if (this.celebration === null) return;
+    this.clearCelebration();
+    this.animate(motion => motion.advance(this.phase(), this.clockText(), this.progress()));
   }
 
-  private prefersReducedMotion(): boolean {
-    return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private clearCelebration(): void {
+    if (this.celebration === null) return;
+    clearTimeout(this.celebration);
+    this.celebration = null;
   }
 
   private saveState(): void {
@@ -421,8 +245,13 @@ export class PomodoroTimerComponent implements OnInit, OnDestroy {
         this.remainingSeconds.set(0);
         this.endTime = null;
         this.switchPhase();
-      } else {
+      } else if (remaining !== this.remainingSeconds()) {
         this.remainingSeconds.set(remaining);
+        if (this.celebration === null) {
+          this.animate(motion =>
+            motion.tick(this.clockText(), this.progress(), this.totalSeconds() - remaining),
+          );
+        }
       }
     }, 250);
   }
@@ -434,7 +263,7 @@ export class PomodoroTimerComponent implements OnInit, OnDestroy {
     }
   }
 
-  private switchPhase(reveal = true): void {
+  private switchPhase(): void {
     const workMin = this.settings.workMinutes();
     const breakMin = this.settings.breakMinutes();
     if (this.phase() === 'work') {
@@ -453,6 +282,9 @@ export class PomodoroTimerComponent implements OnInit, OnDestroy {
       playSound(this.settings.workSound());
     }
     this.saveState();
-    if (reveal) this.transitionTo(this.phase(), null);
+    this.announcement.set(
+      this.translation.t(this.phase() === 'break' ? 'pomodoro.workDone' : 'pomodoro.breakDone'),
+    );
+    this.celebrate();
   }
 }

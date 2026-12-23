@@ -1,0 +1,55 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.card {
+  --tide: #ff6b4a;
+}
+
+/* The same markup is drawn twice; only these colours differ. */
+.face {
+  --ink: #fff;
+  --ink-soft: rgb(255 255 255 / 0.7);
+  --paper: #0f172a;
+}
+
+.face[data-face='tide'] {
+  --ink: #0f172a;
+  --ink-soft: rgb(15 23 42 / 0.85);
+  --paper: var(--tide);
+}
+
+.modes {
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+}
+
+.btn {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+
+.glow {
+  background: color-mix(in srgb, var(--ink) 15%, transparent);
+}
+
+/* Built at runtime by PomodoroMotion, one per character of the clock. */
+.slot {
+  display: inline-block;
+  width: 1ch;
+  height: 1.2em;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+}
+
+.slot[data-empty] {
+  display: none;
+}
+
+/* The water covers the real buttons, so mirror their focus ring on the copy. */
+.card:has([data-face='live'] [data-part='toggle']:focus-visible) [data-part='toggle'],
+.card:has([data-face='live'] [data-part='reset']:focus-visible) [data-part='reset'],
+.card:has([data-face='live'] [data-part='mode-work']:focus-visible) [data-part='mode-work'],
+.card:has([data-face='live'] [data-part='mode-break']:focus-visible) [data-part='mode-break'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

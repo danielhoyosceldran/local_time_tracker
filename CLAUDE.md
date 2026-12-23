@@ -230,8 +230,8 @@ conjunto de utilidades Tailwind que usa la app. Si usas clases estándar
 
 ## Animaciones
 
-Tailwind + CSS + Web Animations API; la librería `motion` solo para lo que CSS no
-resuelve bien (hoy, la máscara circular del pomodoro). Reutiliza esto en vez de
+Tailwind + CSS + Web Animations API; `gsap` solo para lo que CSS no resuelve bien
+(hoy, el pomodoro). Reutiliza esto en vez de
 inventar curvas o duraciones nuevas:
 
 - **Curvas** (tokens en [src/styles.css](src/styles.css), en Tailwind como
@@ -257,12 +257,15 @@ inventar curvas o duraciones nuevas:
   `tt-slide-clip` en la tarjeta (ver `toggleTimerPanel()` en `dashboard.ts`). Un
   clic durante el deslizamiento espera a que acabe. Solo al hacer clic: el atajo de
   teclado cambia de cara al instante.
-- **Modos del pomodoro** (trabajo ⇄ descanso): la cara nueva se monta encima y
-  un círculo que crece desde el botón pulsado la descubre (`clip-path`, Motion,
-  400 ms `--ease-out`; ver `transitionTo()` en `pomodoro-timer.ts`). Volver a
-  cambiar a mitad encoge o re-crece el círculo desde su radio actual. El selector
-  es una copia "activa" recortada (`tt-seg-clip`, 250 ms `--ease-in-out`). Con
-  teclado es instantáneo; con movimiento reducido, fundido.
+- **Pomodoro** (GSAP, solo en este componente): la tarjeta se llena de agua
+  según avanza la sesión (coral en trabajo, verde en descanso). Tres piezas en
+  [pomodoro-timer/](src/app/components/pomodoro-timer/): `tide.ts` (simulación:
+  muelle de nivel, superficie y gotas, pintada como `clip-path` sobre una copia
+  `inert` de colores invertidos), `pomodoro-motion.ts` (motor sin Angular:
+  `start`, `pause`, `reset`, `tick`, `changeMode`, `complete`, `advance`,
+  `resume`) y el componente con el estado, que nunca depende de que termine una
+  animación. Con teclado (`event.detail === 0`) las acciones son instantáneas
+  (`motion.instantly`); con movimiento reducido, fundido.
 - **Cambios de estado** (contenido que sustituye a otro): directiva `appEnter`
   ([enter-motion.directive.ts](src/app/shared/enter-motion.directive.ts),
   presets `swap`/`fade`/`reveal`/`pop`). No se ejecuta en la carga inicial ni si

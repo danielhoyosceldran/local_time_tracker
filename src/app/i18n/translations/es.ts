@@ -267,6 +267,8 @@ export const es: Record<TranslationKey, string> = {
   'monthly.backToCurrent': 'Volver a hoy',
 
   // Pomodoro extras
+  'pomodoro.workDone': 'Trabajo completado',
+  'pomodoro.breakDone': 'Descanso completado',
   'pomodoro.working': 'Trabajando',
   'pomodoro.breakTitle': 'Pomodoro - ¡Hora del descanso!',
   'pomodoro.breakBody': 'Toma un descanso de {min} min.',
