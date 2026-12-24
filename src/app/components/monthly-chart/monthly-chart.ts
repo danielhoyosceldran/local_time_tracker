@@ -5,7 +5,7 @@ import { CommonModule } from '@angular/common';
 import { Subscription, interval } from 'rxjs';
 
 import { BaseChartDirective } from 'ng2-charts';
-import { Chart, ChartConfiguration, Plugin } from 'chart.js';
+import { Chart, ChartConfiguration, Plugin, TooltipModel } from 'chart.js';
 import { TimeEntryService } from '../../services/time-entry';
 import { SettingsService } from '../../services/settings.service';
 import { ExpectedHoursService } from '../../services/expected-hours.service';
@@ -16,7 +16,8 @@ import { formatClockTime, formatHoursToTime } from '../../utils/format';
 import { TranslationKey, TranslationService } from '../../i18n';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { EASE_OUT, EnterMotionDirective, prefersReducedMotion } from '../../shared/enter-motion.directive';
-import { WorkedInterval, hourBlocks, intervalBlocks } from './chart-blocks';
+import { ChartBlock, WorkedInterval, hourBlocks, intervalBlocks } from './chart-blocks';
+import { ChartTooltipComponent } from './chart-tooltip';
 import { Goal } from './block-board';
 import { Change, ChartMotion, PILE_MAX, PILE_SHARE, Scene } from './chart-motion';
 
@@ -41,7 +42,7 @@ const HOURS_AXIS_WIDTH = 66;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-monthly-chart',
   standalone: true,
-  imports: [BaseChartDirective, CommonModule, TranslatePipe, EnterMotionDirective],
+  imports: [BaseChartDirective, CommonModule, TranslatePipe, EnterMotionDirective, ChartTooltipComponent],
   template: `
     <div class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white p-4 h-full flex flex-col overflow-y-auto">
       <div class="flex flex-wrap items-center justify-between mb-2 gap-x-2 gap-y-1">
@@ -64,6 +65,10 @@ const HOURS_AXIS_WIDTH = 66;
               <div class="flex items-center gap-2 mt-1">
                 <span class="inline-block w-3 h-2 rounded-sm" style="background: var(--tt-chart-done)"></span>
                 <span>{{ 'monthly.goalReached' | t }}</span>
+              </div>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="inline-block w-3 h-2 rounded-sm" style="background: var(--tt-chart-live)"></span>
+                <span>{{ 'monthly.running' | t }}</span>
               </div>
               @if (mode() === 'hours' && settings.showExpectedLine()) {
                 <div class="flex items-center gap-2 mt-1">
@@ -151,6 +156,7 @@ const HOURS_AXIS_WIDTH = 66;
           [plugins]="chartPlugins"
           [type]="chartType"
         ></canvas>
+        <app-chart-tooltip />
       </div>
     </div>
   `,
@@ -204,13 +210,14 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   /** No transition for the first placement (or with reduced motion). */
   indicatorAnimated = false;
   private readonly chartDir = viewChild(BaseChartDirective);
+  private readonly tooltip = viewChild.required(ChartTooltipComponent);
   private readonly chartWrap = viewChild.required<ElementRef<HTMLElement>>('chartWrap');
   private readonly injector = inject(Injector);
   private readonly zone = inject(NgZone);
   private snapshot: HTMLCanvasElement | null = null;
   private readonly blocks = viewChild.required<ElementRef<HTMLCanvasElement>>('blocks');
   private motion: ChartMotion | null = null;
-  private scene: Scene = { piled: true, blocks: [], goals: [] };
+  private scene: Scene = { piled: true, blocks: [], goals: [], running: -1 };
   /** What the user just asked for; the next chart update animates it. */
   private change: Change | null = { kind: 'enter' };
 
@@ -247,11 +254,6 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
   private buildChartOptions(): ChartConfiguration['options'] {
     const tickColor = cssVar('--tt-chart-tick');
     const gridColor = cssVar('--tt-chart-grid');
-    const tooltipBg = cssVar('--tt-chart-tooltip-bg');
-    const tooltipText = cssVar('--tt-chart-tooltip-text');
-    const reduceMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
     const intervals = this.mode() === 'intervals';
     return {
       responsive: true,
@@ -282,16 +284,13 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
       plugins: {
         legend: { display: false },
         tooltip: {
-          // Moving between points retargets; keep it quick.
-          animation: reduceMotion ? false : { duration: 150, easing: 'easeOutQuint' },
-          backgroundColor: tooltipBg,
-          titleColor: tooltipText,
-          bodyColor: tooltipText,
+          enabled: false,
+          external: ({ chart, tooltip }) => this.placeTooltip(chart, tooltip),
           callbacks: {
             labelColor: ({ datasetIndex, dataIndex }) => {
               const bucket = intervals ? this.scene.blocks[dataIndex]?.bucket : dataIndex;
               const reached = bucket != null && this.scene.goals[bucket]?.reached;
-              const color = cssVar(datasetIndex === 1 ? '--tt-chart-mark' : reached ? '--tt-chart-done' : '--tt-chart-short');
+              const color = cssVar(datasetIndex === 1 ? '--tt-chart-mark' : bucket === this.scene.running ? '--tt-chart-live' : reached ? '--tt-chart-done' : '--tt-chart-short');
               return { borderColor: color, backgroundColor: color };
             },
             label: (context) => {
@@ -475,6 +474,29 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     }, change));
   }
 
+  /** The tooltip stands over the bar, or over the goal of a day without one. */
+  private placeTooltip(chart: Chart, model: TooltipModel<any>): void {
+    const point = model.dataPoints?.[0];
+    if (!model.opacity || !point) {
+      this.tooltip().hide();
+      return;
+    }
+    const { blocks } = this.scene;
+    const bucket = this.mode() === 'intervals' ? blocks[point.dataIndex]?.bucket : point.dataIndex;
+    // Over the whole bar, also when an interval of the middle is the one read.
+    const bar = blocks.filter(b => b.bucket === bucket).map(b => b.base + b.size);
+    const top = bar.length ? Math.max(...bar) : Math.max(...model.dataPoints.map(p => p.parsed.y ?? 0));
+    const box = chart.canvas.getBoundingClientRect();
+    this.tooltip().show(
+      {
+        title: model.title.join(' '),
+        rows: model.body.map((b, i) => ({ color: String(model.labelColors[i].backgroundColor), text: b.lines.join(' ') })),
+      },
+      box.left + point.element.x,
+      box.top + chart.scales['y'].getPixelForValue(top),
+    );
+  }
+
   /** Lay a still of the current chart over it and fade that out. */
   private crossfadeOut(): void {
     const canvas = this.chartDir()?.chart?.canvas;
@@ -570,9 +592,11 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     const running = this.runningInterval();
     // Like the totals: the running timer counts only in the day it started.
     if (running && new Date(running.startTime).toDateString() === new Date().toDateString()) worked.push(running);
+    const blocks = hourBlocks(worked, result.starts).filter(b => result.data[b.bucket] !== null);
     this.scene = {
       piled: true,
-      blocks: hourBlocks(worked, result.starts).filter(b => result.data[b.bucket] !== null),
+      blocks,
+      running: this.runningBucket(blocks),
       goals: this.goalsOf(result, this.settings.showExpectedLine()),
     };
     this.chartData = {
@@ -599,6 +623,12 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** The bucket the running timer is adding to, or -1. */
+  private runningBucket(blocks: ChartBlock[]): number {
+    const id = this.runningEntry?.id;
+    return Math.max(-1, ...blocks.filter(b => id && b.key.startsWith(`${id}:`)).map(b => b.bucket));
+  }
+
   private runningInterval(): WorkedInterval | null {
     if (!this.runningEntry) return null;
     const { id, startTime } = this.runningEntry;
@@ -620,7 +650,7 @@ export class MonthlyChartComponent implements OnInit, OnDestroy {
     const running = this.runningInterval();
     const worked: WorkedInterval[] = running ? [...this.latestEntries, running] : this.latestEntries;
     const blocks = intervalBlocks(worked, firstDay, dayCount);
-    this.scene = { piled: false, blocks, goals: this.goalsOf(result, false) };
+    this.scene = { piled: false, blocks, running: this.runningBucket(blocks), goals: this.goalsOf(result, false) };
 
     this.chartData = {
       labels,

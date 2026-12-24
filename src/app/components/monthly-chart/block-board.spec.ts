@@ -3,7 +3,7 @@ import { Goal, BlockBoard, BlockPage, Layout, STEP, Target } from './block-board
 const t = (key: string, bucket: number, y: number, h: number): Target => ({ key, bucket, x: bucket * 20 + 10, y, h });
 const goal = (y: number | null, reached = false): Goal => ({ y, reached, faint: false });
 const layout = (targets: Target[], over: Partial<Layout> = {}): Layout => ({
-  targets, goals: [goal(60, true), goal(60), goal(null)], piled: true, height: 200, fresh: true, delay: () => 0, ...over,
+  targets, goals: [goal(60, true), goal(60), goal(null)], running: -1, piled: true, height: 200, fresh: true, delay: () => 0, ...over,
 });
 const pile = [t('a', 0, 0, 40), t('b', 0, 40, 30), t('c', 1, 0, 50)];
 const floating = [t('a', 0, 90, 20), t('b', 0, 150, 15), t('c', 1, 100, 25)];
@@ -94,6 +94,20 @@ describe('BlockPage', () => {
     page.layout(layout([t('a', 0, 0, 40), t('c', 1, 0, 50)], { fresh: false, goals: [goal(60), goal(60), goal(null)] }));
     run(page);
     expect(page.blocks.map((b) => b.done)).toEqual([0, 0]);
+  });
+
+  it('keeps the bar that was counted boiling while it cools down', () => {
+    const page = new BlockPage(0);
+    page.layout(layout(pile, { running: 1 }));
+    page.settle();
+    for (let i = 0; i < 60; i++) page.stepMood(true);
+    expect(page.mood.heat).toBe(1);
+    page.layout(layout(pile, { running: -1, fresh: false }));
+    page.stepMood(true);
+    expect(page.boiler).toBe(1);
+    expect(page.mood.heat).toBeGreaterThan(0.9);
+    for (let i = 0; i < 30; i++) page.stepMood(true);
+    expect(page.mood.active).toBeFalse();
   });
 
   it('comes to rest when it is empty', () => {

@@ -1,5 +1,6 @@
-/** Physics step in seconds. */
-export const STEP = 1 / 120;
+import { BarMood, STEP, Span } from '../../shared/bar-mood';
+
+export { STEP };
 const GRAVITY = 3400;
 const BOUNCE = 0.2;
 /** px/s */
@@ -33,6 +34,8 @@ export interface Block extends Target {
   alpha: number;
   /** Colour: 0 short of the goal, 1 goal reached. */
   done: number;
+  /** Colour: 1 in the bucket being counted. */
+  live: number;
 }
 
 /** What a bucket had to reach. */
@@ -58,6 +61,8 @@ export interface Layout {
   targets: Target[];
   /** One per bucket. */
   goals: Goal[];
+  /** Bucket being counted, or -1. */
+  running: number;
   /** Blocks pile up under gravity; otherwise each floats at its height. */
   piled: boolean;
   height: number;
@@ -76,8 +81,10 @@ export class BlockPage {
   open: number[] = [];
   hovered = -1;
   piled = true;
-  /** 0–1: how much the other piles step back while one is under the pointer. */
-  dim = 0;
+  running = -1;
+  /** The bar that boils, or that still cools down after its timer stopped. */
+  boiler = -1;
+  readonly mood = new BarMood();
   /** 0–1, tweened by the engine: the gap between the blocks of a pile. */
   gap = 1;
   private goals: Goal[] = [];
@@ -89,8 +96,10 @@ export class BlockPage {
     return this.goals.length;
   }
 
-  layout({ targets, goals, piled, height, fresh, delay }: Layout): void {
+  layout({ targets, goals, running, piled, height, fresh, delay }: Layout): void {
     this.piled = piled;
+    this.running = running;
+    if (running >= 0 || this.goals.length !== goals.length) this.boiler = running;
     const previous = new Map(this.blocks.filter((b) => !b.leaving).map((b) => [b.key, b]));
     const gone = this.blocks.filter((b) => b.leaving);
     const sameBuckets = this.goals.length === goals.length;
@@ -147,6 +156,8 @@ export class BlockPage {
 
   step(): void {
     for (const b of this.blocks) {
+      const live = this.liveOf(b);
+      b.live = b.live < live ? Math.min(live, b.live + STEP / 0.18) : Math.max(live, b.live - STEP / 0.18);
       b.alpha = b.leaving ? Math.max(0, b.alpha - STEP / 0.18) : Math.min(1, b.alpha + STEP / 0.18);
       if (b.move === 'sink') {
         b.vy -= GRAVITY * STEP;
@@ -178,18 +189,39 @@ export class BlockPage {
     this.stepMarks();
     const ease = (v: number, to: number) => (near(v, to, 0.01) ? to : v + (to - v) * 0.12);
     this.open.forEach((v, i) => (this.open[i] = ease(v, i === this.hovered ? 1 : 0)));
-    this.dim = ease(this.dim, this.dimTo);
+  }
+
+  /** The bars that boil or sweat: apart from the physics, which rests meanwhile. */
+  stepMood(lively: boolean): void {
+    const inPlace = (bucket: number) => !!this.columns[bucket]?.length && this.columns[bucket].every((b) => b.landed);
+    this.mood.step({
+      boiling: lively && inPlace(this.running),
+      watched: this.hovered === this.running,
+      nervous: lively && this.hovered !== this.running && inPlace(this.hovered) ? this.hovered : -1,
+      spans: (bucket) => this.spans(bucket),
+    });
+  }
+
+  /** A pile is a single stretch; floating blocks are one each. From the floor up. */
+  spans(bucket: number): Span[] {
+    const column = this.columns[bucket] ?? [];
+    if (!this.piled) return column.map((b) => ({ bottom: b.y, top: b.y + b.h }));
+    const top = column[column.length - 1];
+    return top ? [{ bottom: 0, top: top.y + top.h }] : [];
+  }
+
+  topOf(bucket: number): Block | undefined {
+    return this.columns[bucket]?.at(-1);
   }
 
   get calm(): boolean {
     return (
       this.blocks.every(
         (b) =>
-          !b.leaving && b.wait <= 0 && b.landed && b.alpha === 1 && b.done === this.colourOf(b) &&
+          !b.leaving && b.wait <= 0 && b.landed && b.alpha === 1 && b.done === this.colourOf(b) && b.live === this.liveOf(b) &&
           b.x === b.tx && b.h === b.th && near(b.y, b.ty, 0.3) && near(b.vy, 0, 1),
       ) &&
       this.marks.every((m) => m.alpha === m.to && m.y === m.ty && m.vy === 0) &&
-      this.dim === this.dimTo &&
       this.open.every((v, i) => v === (i === this.hovered ? 1 : 0))
     );
   }
@@ -198,7 +230,7 @@ export class BlockPage {
   settle(): void {
     this.blocks = this.blocks.filter((b) => !b.leaving);
     for (const b of this.blocks) {
-      Object.assign(b, { x: b.tx, y: b.ty, h: b.th, vx: 0, vy: 0, vh: 0, wait: 0, alpha: 1, landed: true, done: this.colourOf(b) });
+      Object.assign(b, { x: b.tx, y: b.ty, h: b.th, vx: 0, vy: 0, vh: 0, wait: 0, alpha: 1, landed: true, done: this.colourOf(b), live: this.liveOf(b) });
     }
     this.marks = this.marks.filter((m) => m.to > 0);
     for (const m of this.marks) Object.assign(m, { y: m.ty, vy: 0, alpha: m.to });
@@ -215,7 +247,7 @@ export class BlockPage {
   private create(t: Target): Block {
     return {
       ...t, vx: 0, vy: 0, vh: 0, tx: t.x, ty: t.y, th: t.h,
-      wait: 0, move: 'fall', landed: false, leaving: false, alpha: 1, done: 0,
+      wait: 0, move: 'fall', landed: false, leaving: false, alpha: 1, done: 0, live: this.liveOf(t),
     };
   }
 
@@ -223,8 +255,8 @@ export class BlockPage {
     return this.goals[b.bucket]?.reached ? 1 : 0;
   }
 
-  private get dimTo(): number {
-    return this.columns[this.hovered]?.length ? 1 : 0;
+  private liveOf({ bucket }: Target): number {
+    return bucket === this.running ? 1 : 0;
   }
 
   /** Once the pile has landed it takes its colour, from the floor up. */

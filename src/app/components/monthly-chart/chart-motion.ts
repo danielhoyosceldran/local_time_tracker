@@ -1,6 +1,7 @@
 import { gsap } from 'gsap';
+import { Rgb, blend, css, paintBoil, paintDrop } from '../../shared/bar-mood-paint';
 import { cssVar } from '../../utils/css-var';
-import { BlockBoard, BlockPage, Goal, STEP } from './block-board';
+import { Block, BlockBoard, BlockPage, Goal, STEP } from './block-board';
 import { ChartBlock } from './chart-blocks';
 
 /** What the chart shows now, in hours. */
@@ -9,6 +10,8 @@ export interface Scene {
   blocks: ChartBlock[];
   /** Per bucket, what it had to reach; `y` in hours. */
   goals: Goal[];
+  /** Bucket the running timer counts in, or -1. */
+  running: number;
 }
 
 /** Where Chart.js put the axes, in CSS px of the canvas. */
@@ -35,14 +38,14 @@ export const PILE_MAX = 40;
 const ENTER_WAVE = 0.45;
 const RESHAPE_WAVE = 0.16;
 
-type Rgb = [number, number, number];
 const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
 
 /**
  * Worked time as blocks: in the intervals view they float at their time of day,
  * in the hours view they fall and pile up towards the mark of each day, and turn
- * green if they reach it. Draws under
- * the Chart.js canvas, which keeps the axes, and the tooltip.
+ * green if they reach it. The bar being counted boils, in orange; the one under
+ * the pointer sweats. Draws under the Chart.js canvas, which keeps the axes and
+ * the tooltip.
  * Knows nothing about Angular.
  */
 export class ChartMotion {
@@ -51,9 +54,17 @@ export class ChartMotion {
   private readonly listeners = new AbortController();
   private readonly reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
   private plot?: Plot;
-  private colors!: Record<'short' | 'done', Rgb>;
+  private colors!: Record<'short' | 'done' | 'live', Rgb>;
   private markColor = '';
   private awake = false;
+  /** Nothing moves but what boils or sweats: only those bars are painted. */
+  private resting = false;
+  private painted = new Set<number>();
+  private visible = true;
+  private readonly sight = new IntersectionObserver((entries) => {
+    this.visible = entries[entries.length - 1].isIntersecting;
+    if (this.visible) this.wake();
+  });
   private accumulator = 0;
   private lastKey = -Infinity;
 
@@ -63,6 +74,7 @@ export class ChartMotion {
   ) {
     this.ctx = canvas.getContext('2d');
     this.bindInput();
+    this.sight.observe(host);
   }
 
   /** Bring the blocks to `scene`. Without a `change`, only what differs moves. */
@@ -71,7 +83,7 @@ export class ChartMotion {
     const resized = !before || before.canvasWidth !== plot.canvasWidth || before.canvasHeight !== plot.canvasHeight;
     const settled = resized && !!before && this.board.calm;
     this.plot = plot;
-    this.colors = { short: rgb(cssVar('--tt-chart-short')), done: rgb(cssVar('--tt-chart-done')) };
+    this.colors = { short: rgb(cssVar('--tt-chart-short')), done: rgb(cssVar('--tt-chart-done')), live: rgb(cssVar('--tt-chart-live')) };
     this.markColor = cssVar('--tt-chart-mark');
     if (resized) this.resize(plot);
 
@@ -96,6 +108,7 @@ export class ChartMotion {
         h: Math.max(1, b.size * plot.pxPerHour),
       })),
       goals: scene.goals.map((g) => ({ ...g, y: g.y === null ? null : g.y * plot.pxPerHour })),
+      running: scene.running,
       piled: scene.piled,
       height: plot.height,
       fresh: reshaped,
@@ -109,11 +122,12 @@ export class ChartMotion {
       gsap.fromTo(this.canvas, { opacity: 0.2 }, { opacity: 1, duration: 0.2, ease: 'power1.out', overwrite: true });
     }
     this.draw();
-    if (!this.board.calm) this.wake();
+    this.wake();
   }
 
   destroy(): void {
     this.listeners.abort();
+    this.sight.disconnect();
     gsap.ticker.remove(this.tick);
     gsap.killTweensOf([this.canvas, ...this.board.pages]);
   }
@@ -167,12 +181,14 @@ export class ChartMotion {
 
   private hover(bucket: number): void {
     const { page } = this.board;
+    this.host.style.cursor = page.topOf(bucket) ? 'pointer' : '';
     if (page.hovered === bucket) return;
     page.hovered = bucket;
     this.wake();
   }
 
   private wake(): void {
+    this.resting = false;
     if (this.awake) return;
     this.awake = true;
     this.accumulator = 0;
@@ -181,27 +197,51 @@ export class ChartMotion {
 
   private readonly tick = (_time: number, delta: number): void => {
     this.accumulator = Math.min(this.accumulator + delta / 1000, 0.05);
+    const { board } = this;
+    const lively = !this.reduced;
     while (this.accumulator >= STEP) {
-      this.board.step();
+      if (!this.resting) board.step();
+      for (const page of board.pages) page.stepMood(lively);
       this.accumulator -= STEP;
     }
-    if (this.board.calm && !gsap.isTweening(this.board.page)) {
+    const wasResting = this.resting;
+    if (!wasResting && board.calm && !gsap.isTweening(board.page)) {
+      // Lands on the exact values, whatever fraction of a pixel was left.
+      board.settle();
+      this.resting = true;
+    }
+    const { page } = board;
+    const { mood } = page;
+    // Out of sight (another mobile view, scrolled away) nothing keeps boiling.
+    const quiet = !mood.active && !(lively && (page.running >= 0 || page.hovered >= 0));
+    if (this.resting && (quiet || !this.visible)) {
       this.awake = false;
       gsap.ticker.remove(this.tick);
-      // Lands on the exact values, whatever fraction of a pixel was left.
-      this.board.settle();
     }
-    this.draw();
+    const moody = new Set(mood.drops.map((d) => d.bucket));
+    if (mood.heat > 0 || mood.spits.length) moody.add(page.boiler);
+    this.draw(wasResting ? new Set([...moody, ...this.painted]) : undefined);
+    this.painted = moody;
   };
 
   // --------------------------------------------------------------- painting
 
-  private draw(): void {
+  /** The whole chart, or only some buckets of a chart at rest. */
+  private draw(only?: Set<number>): void {
     const { ctx, plot } = this;
-    if (!ctx || !plot) return;
+    if (!ctx || !plot || only?.size === 0) return;
     const { left, top, width, height } = plot;
-    ctx.clearRect(0, 0, plot.canvasWidth, plot.canvasHeight);
     ctx.save();
+    if (only) {
+      const slot = width / Math.max(1, this.board.page.buckets);
+      ctx.beginPath();
+      for (const bucket of only) {
+        const from = Math.floor(left + bucket * slot);
+        ctx.rect(from, 0, Math.ceil(left + (bucket + 1) * slot) - from, plot.canvasHeight);
+      }
+      ctx.clip();
+    }
+    ctx.clearRect(0, 0, plot.canvasWidth, plot.canvasHeight);
     ctx.beginPath();
     // While pages go by, nothing crosses the hours axis.
     const edge = this.board.pages.length > 1 ? left : 0;
@@ -210,14 +250,15 @@ export class ChartMotion {
     for (const page of this.board.pages) {
       ctx.save();
       ctx.translate(left + (page.index - this.board.camera) * (width + 24), top + height);
-      this.drawBlocks(ctx, page, plot);
+      this.drawBlocks(ctx, page, plot, only);
+      this.drawMood(ctx, page, plot);
       this.drawMarks(ctx, page, plot);
       ctx.restore();
     }
     ctx.restore();
   }
 
-  private drawBlocks(ctx: CanvasRenderingContext2D, page: BlockPage, plot: Plot): void {
+  private drawBlocks(ctx: CanvasRenderingContext2D, page: BlockPage, plot: Plot, only?: Set<number>): void {
     const w = this.pileWidth(page, plot);
     ctx.save();
     // Blocks never show under the floor.
@@ -225,18 +266,44 @@ export class ChartMotion {
     ctx.rect(-plot.width, -plot.height * 4, plot.width * 3, plot.height * 4);
     ctx.clip();
     for (const b of page.blocks) {
+      if (only && !only.has(b.bucket)) continue;
       if (b.y > plot.height + 8 || b.y + b.h < 0) continue;
       const open = page.open[b.bucket] ?? 0;
       // The gap is taken from the bottom, so the top of the pile stays true.
       // Thin blocks (a year) touch each other, or the pile would look striped.
       const roomy = Math.min(1, Math.max(0, (b.h - 5) / 6));
-      const gap = b.y < 0.5 ? 0 : Math.min(b.h * 0.3, 1.5 * roomy + 2 * open) * page.gap;
+      const gap = b.y < 0.5 ? 0 : Math.min(b.h * 0.3, (1.5 + 2 * open) * roomy) * page.gap;
       const h = b.h - gap;
-      ctx.globalAlpha = b.alpha * (1 - 0.5 * page.dim * (1 - open));
-      ctx.fillStyle = this.mix(b.done);
+      ctx.globalAlpha = b.alpha;
+      ctx.fillStyle = css(this.colourOf(b));
       ctx.beginPath();
-      ctx.roundRect(b.x - w / 2 + this.board.lean * (b.y + b.h / 2), -b.y - b.h, w, h, Math.min(0.5 + 2.5 * Math.max(roomy, open), h / 2, w / 4));
+      ctx.roundRect(b.x - w / 2 + this.board.lean * (b.y + b.h / 2), -b.y - b.h, w, h, Math.min(0.5 + 2.5 * roomy, h / 2, w / 4));
       ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** What boils and what sweats, over the bars. */
+  private drawMood(ctx: CanvasRenderingContext2D, page: BlockPage, plot: Plot): void {
+    const { mood } = page;
+    if (!mood.active) return;
+    const width = this.pileWidth(page, plot);
+    const bar = (top: Block, y: number) => ({
+      x: ((top.bucket + 0.5) * plot.width) / page.buckets + this.board.lean * y,
+      width,
+      colour: this.colourOf(top),
+    });
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-plot.width, -plot.height * 4, plot.width * 3, plot.height * 4);
+    ctx.clip();
+    ctx.globalAlpha = 1;
+    const running = page.topOf(page.boiler);
+    const span = page.spans(page.boiler).at(-1);
+    if (running && span) paintBoil(ctx, mood, bar(running, span.top), span, true);
+    for (const drop of mood.drops) {
+      const top = page.topOf(drop.bucket);
+      if (top) paintDrop(ctx, drop, bar(top, drop.y));
     }
     ctx.restore();
   }
@@ -266,8 +333,8 @@ export class ChartMotion {
     return Math.min(PILE_MAX, (plot.width / Math.max(1, page.buckets)) * PILE_SHARE);
   }
 
-  private mix(done: number): string {
-    const { short, done: green } = this.colors;
-    return `rgb(${short.map((c, i) => Math.round(c + (green[i] - c) * done)).join(' ')})`;
+  private colourOf({ done, live }: Block): Rgb {
+    const { colors } = this;
+    return blend(blend(colors.short, colors.done, done), colors.live, live);
   }
 }

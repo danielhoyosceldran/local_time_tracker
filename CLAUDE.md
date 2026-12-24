@@ -292,8 +292,14 @@ inventar curvas o duraciones nuevas:
   al cubrir un día; al cubrir la semana las recorre una ola. GSAP solo mueve el
   envoltorio `[data-bar]`; la altura (dato) la pone la plantilla. Las horas de más
   de cada día son una barra aparte sobre la completa, separada 2px. Con el timer
-  en marcha, la barra superior de hoy hierve levemente (`.boil`, solo CSS:
-  burbujas y borboteo de la superficie). Teclado: sin movimiento.
+  en marcha, la barra superior de hoy hierve; con el ratón encima hierve con fuerza,
+  y cualquier otra barra suda (`week-mood.ts`, un `<canvas>` por barra dentro del
+  envoltorio). Teclado: sin movimiento.
+- **Hervor y sudor** (progreso semanal y gráfico): una sola implementación en
+  [bar-mood.ts](src/app/shared/bar-mood.ts) (simulación pura, testeada) y
+  [bar-mood-paint.ts](src/app/shared/bar-mood-paint.ts) (cómo se pinta). Solo se
+  repintan las barras con algo encima, y nada si la tarjeta no está a la vista.
+  Movimiento reducido: ni hierven ni sudan.
 - **Calendario** (GSAP): un planificador de pared metálico. El número está impreso y
   nunca se mueve; cada día marcado es un imán (`[data-magnet]`) que lleva su propia
   copia del número. Al marcar cae y se pega, empuja a los que toca y atrae a los
@@ -311,14 +317,17 @@ inventar curvas o duraciones nuevas:
   alto del montón es exactamente lo trabajado. Sin líneas: el objetivo de cada día
   es una marca ámbar sobre su montón (tenue si es futuro o anterior al primer
   fichaje) y el montón pasa de índigo a verde, de abajo arriba, si lo alcanza
-  (tokens `--tt-chart-short|done|mark`, en hex). Al cambiar de modo o periodo, los
+  (tokens `--tt-chart-short|done|live|mark`, en hex). La barra del periodo que se
+  está contando es naranja y hierve como la del progreso semanal; con el ratón
+  encima hierve con fuerza, y cualquier otra barra suda. Al cambiar de modo o periodo, los
   mismos bloques (misma `key`) van a su nuevo sitio en una ola que nace en el botón
   pulsado; las flechas pasan de página y los montones se inclinan por inercia. En
   [monthly-chart/](src/app/components/monthly-chart/): `chart-blocks.ts` (fichajes →
   bloques, puro, testeado), `block-board.ts` (física pura, testeada),
   `chart-motion.ts` (motor sin Angular: `sync(escena, ejes, cambio)` tras cada
   actualización de Chart.js; sin `cambio` solo se mueve la diferencia) y el
-  componente. Chart.js pone ejes y tooltip; sus barras son transparentes
+  componente. Chart.js pone los ejes y qué dato hay bajo el ratón (sus barras son
+  transparentes); el tooltip es un popover HTML sobre la barra (`chart-tooltip.ts`)
   y el eje de horas tiene ancho fijo (`HOURS_AXIS_WIDTH`) para que nada se desplace en
   horizontal al cambiar de modo. Teclado: instantáneo; movimiento reducido: fundido.
 - **Cambios de estado** (contenido que sustituye a otro): directiva `appEnter`

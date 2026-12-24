@@ -252,6 +252,7 @@ export const en = {
   'monthly.month': 'Month',
   'monthly.year': 'Year',
   'monthly.goalReached': 'Goal reached',
+  'monthly.running': 'Counting now',
   'monthly.expectedHours': 'Expected hours',
   'monthly.weeklyIntervals': 'Weekly Intervals',
   'monthly.monthlyIntervals': 'Monthly Intervals',

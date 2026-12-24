@@ -23,6 +23,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { RollDigitsDirective } from '../../shared/roll-digits.directive';
 import { TranslationService } from '../../i18n';
 import { ExpectedHoursService } from '../../services/expected-hours.service';
+import { WeekMood } from './week-mood';
 import { WeekMotion } from './week-motion';
 
 function startOfWeek(now: Date): Date {
@@ -65,7 +66,7 @@ function startOfWeek(now: Date): Date {
         <div class="flex-1 flex flex-col justify-end mt-2">
           <div data-bars class="grid grid-cols-7 gap-1 items-end" style="height:48px;">
             @for (h of dailyHours(); track $index) {
-              <div class="bar-col relative h-full" (pointerenter)="onBarEnter($index, $event)">
+              <div class="bar-col relative h-full" (pointerenter)="onBarEnter($index, $event)" (pointerleave)="mood()?.hover(-1)">
                 <!-- WeekMotion springs this wrapper; the height inside is data. -->
                 <div data-bar class="w-full h-full origin-bottom">
                   <!-- Scaled, not resized: the bars re-render every second while a timer runs. -->
@@ -80,21 +81,8 @@ function startOfWeek(now: Date): Date {
                       [style.transform]="getExcessTransform(h, over)"
                     ></div>
                   }
-                  <!-- While the timer runs, today's topmost bar simmers. Not scaled
-                       with the bar, so its bubbles stay round. -->
-                  @if (running() && $index === todayIdx) {
-                    <div
-                      aria-hidden="true"
-                      animate.leave="tt-leave"
-                      class="boil absolute inset-0 pointer-events-none"
-                      [style.transform]="boil().transform"
-                      [style.clip-path]="boil().clip"
-                      [style.--depth]="boil().depth"
-                    >
-                      <i class="bump"></i><i class="bump"></i><i class="bump"></i>
-                      <i class="bubble"></i><i class="bubble"></i><i class="bubble"></i><i class="bubble"></i><i class="bubble"></i>
-                    </div>
-                  }
+                  <!-- Boil and sweat, painted by WeekMood. -->
+                  <canvas aria-hidden="true" class="mood absolute pointer-events-none"></canvas>
                 </div>
                 <div class="bar-tip absolute bottom-full left-1/2 mb-1 px-1.5 py-0.5 rounded-md bg-slate-800 text-white text-[10px] font-mono font-semibold whitespace-nowrap pointer-events-none">
                   {{ formatHoursToTime(h) }}
@@ -143,48 +131,8 @@ function startOfWeek(now: Date): Date {
       transform-origin: bottom center;
       transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
     }
-    /* A gentle simmer. The top edge of .boil is the surface of the bar. */
-    .boil {
-      transition: transform 300ms var(--ease-out), opacity 300ms var(--ease-out);
-      @starting-style { opacity: 0; }
-    }
-    .boil i { position: absolute; top: 0; border-radius: 50%; }
-
-    /* Bubbles climb from the bottom of the bar and vanish at the surface. */
-    .bubble {
-      width: 3px;
-      height: 3px;
-      background: rgb(4 120 87 / 0.32);
-      animation: bubble-rise 1.7s linear infinite;
-    }
-    .bubble:nth-of-type(4) { left: 16%; }
-    .bubble:nth-of-type(5) { left: 66%; animation-duration: 2.1s; animation-delay: -0.8s; }
-    .bubble:nth-of-type(6) { left: 38%; animation-duration: 1.5s; animation-delay: -1.1s; }
-    .bubble:nth-of-type(7) { left: 80%; animation-duration: 1.9s; animation-delay: -1.6s; }
-    .bubble:nth-of-type(8) { left: 52%; animation-duration: 2.3s; animation-delay: -0.3s; }
-    @keyframes bubble-rise {
-      0%   { transform: translate(0, var(--depth)) scale(0.5); opacity: 0; }
-      25%  { opacity: 1; }
-      50%  { transform: translate(1.5px, calc(var(--depth) / 2)) scale(0.8); }
-      85%  { opacity: 1; }
-      100% { transform: translate(0, 0) scale(1.1); opacity: 0; }
-    }
-
-    /* The surface swells where they break: same green as the bar, so a bump
-       only shows while it pokes out. */
-    .bump {
-      width: 9px;
-      height: 6px;
-      background: #34d399;
-      animation: bump-swell 1.3s ease-in-out infinite;
-    }
-    .bump:nth-of-type(1) { left: 4%; }
-    .bump:nth-of-type(2) { left: 58%; animation-duration: 1.7s; animation-delay: -0.6s; }
-    .bump:nth-of-type(3) { left: 32%; animation-duration: 1.5s; animation-delay: -1.1s; }
-    @keyframes bump-swell {
-      0%, 35%, 100% { transform: translateY(1px); }
-      65%           { transform: translateY(-2.5px); }
-    }
+    /* Leaves room for the spatters and for the drops on the edges (see WeekMood). */
+    .mood { left: -4px; top: -16px; width: calc(100% + 8px); height: calc(100% + 16px); }
 
     /* Only real pointers: a tap on touch would leave the hover stuck. */
     @media (hover: hover) and (pointer: fine) {
@@ -195,10 +143,9 @@ function startOfWeek(now: Date): Date {
       }
     }
 
-    /* Reduced motion: the tip only fades in and nothing simmers. */
+    /* Reduced motion: the tip only fades in and nothing simmers or sweats. */
     @media (prefers-reduced-motion: reduce) {
       .bar-tip, .bar-col:hover .bar-tip { transform: translate(-50%, 0); }
-      .boil { display: none; }
     }
   `],
 })
@@ -211,6 +158,7 @@ export class WeeklySummaryComponent {
 
   private card = viewChild.required<ElementRef<HTMLElement>>('card');
   protected motion = signal<WeekMotion | null>(null);
+  protected mood = signal<WeekMood | null>(null);
   protected running = signal(false);
   protected todayIdx = (new Date().getDay() + 6) % 7;
 
@@ -273,7 +221,10 @@ export class WeeklySummaryComponent {
     });
 
     afterNextRender(() => {
-      this.zone.runOutsideAngular(() => this.motion.set(new WeekMotion(this.card().nativeElement)));
+      this.zone.runOutsideAngular(() => {
+        this.motion.set(new WeekMotion(this.card().nativeElement));
+        this.mood.set(new WeekMood(this.card().nativeElement));
+      });
     });
     effect(() => {
       const motion = this.motion();
@@ -288,7 +239,14 @@ export class WeeklySummaryComponent {
         motion.update({ hours, met, today: this.todayIdx, running, reached }),
       );
     });
-    inject(DestroyRef).onDestroy(() => this.motion()?.destroy());
+    effect(() => {
+      const bars = { spans: this.barSpans(), running: this.running() ? this.todayIdx : -1 };
+      this.zone.runOutsideAngular(() => this.mood()?.update(bars));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.motion()?.destroy();
+      this.mood()?.destroy();
+    });
   }
 
   getBarHeight(hours: number): number {
@@ -308,20 +266,18 @@ export class WeeklySummaryComponent {
     return `translateY(calc(${-base * 100}% - 2px)) scaleY(${this.getBarScale(over)})`;
   }
 
-  /** Where today's topmost bar is, for the simmer drawn over it. */
-  protected boil = computed(() => {
-    const hours = this.dailyHours()[this.todayIdx];
-    const over = this.excess()[this.todayIdx];
-    const base = this.getBarScale(hours - over);
-    const own = over ? this.getBarScale(over) : base;
-    const top = over ? base + own : base;
-    return {
-      transform: `translateY(calc(${(1 - top) * 100}% - ${over ? 2 : 0}px))`,
-      // Open above for the bumps, closed at the bottom of the bar.
-      clip: `inset(-6px 0 ${(1 - own) * 100}% 0)`,
-      depth: `${own * 48}px`,
-    };
-  });
+  /** What is solid of each day, as the template draws it: the full bar and the hours over it. */
+  private barSpans = computed(() =>
+    this.dailyHours().map((hours, i) => {
+      const over = this.excess()[i];
+      const isLive = this.running() && i === this.todayIdx;
+      if (hours <= 0 && !isLive) return [];
+      const base = this.getBarScale(hours - over);
+      const spans = [{ bottom: 0, top: base }];
+      if (over) spans.push({ bottom: base + 2 / 48, top: base + 2 / 48 + this.getBarScale(over) });
+      return spans;
+    }),
+  );
 
   getProgress(worked: number, target: number): number {
     return Math.min((worked / target) * 100, 100);
@@ -329,7 +285,9 @@ export class WeeklySummaryComponent {
 
   onBarEnter(index: number, event: PointerEvent): void {
     // Only a real mouse: a tap on touch would fire it on every press.
-    if (event.pointerType === 'mouse') this.motion()?.hover(index);
+    if (event.pointerType !== 'mouse') return;
+    this.motion()?.hover(index);
+    this.mood()?.hover(index);
   }
 
   navigateToIntervals(): void {

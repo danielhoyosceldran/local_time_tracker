@@ -254,6 +254,7 @@ export const ca: Record<TranslationKey, string> = {
   'monthly.month': 'Mes',
   'monthly.year': 'Any',
   'monthly.goalReached': 'Objectiu assolit',
+  'monthly.running': 'En marxa',
   'monthly.expectedHours': 'Hores esperades',
   'monthly.weeklyIntervals': 'Intervals setmanals',
   'monthly.monthlyIntervals': 'Intervals mensuals',

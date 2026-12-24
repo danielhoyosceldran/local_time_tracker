@@ -41,6 +41,7 @@
   /* Chart series (read by monthly-chart through cssVar) */
   --tt-chart-short: #818cf8;        /* indigo-400: worked, short of the goal */
   --tt-chart-done: #34d399;         /* emerald-400: goal reached */
+  --tt-chart-live: #f97316;         /* orange-500: being counted now */
   --tt-chart-mark: #f59e0b;         /* amber-500: the goal itself */
 
   /* Switch (app-toggle) */
@@ -102,6 +103,7 @@ html.dark {
 
   --tt-chart-short: #6d78e8;
   --tt-chart-done: #2fbf8a;
+  --tt-chart-live: #f0762b;
   --tt-chart-mark: #fbbf24;         /* amber-400 */
 
   --tt-toggle-off: #3f3f3f;

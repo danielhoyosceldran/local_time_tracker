@@ -254,6 +254,7 @@ export const es: Record<TranslationKey, string> = {
   'monthly.month': 'Mes',
   'monthly.year': 'Año',
   'monthly.goalReached': 'Objetivo cumplido',
+  'monthly.running': 'En marcha',
   'monthly.expectedHours': 'Horas esperadas',
   'monthly.weeklyIntervals': 'Intervalos semanales',
   'monthly.monthlyIntervals': 'Intervalos mensuales',

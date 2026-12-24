@@ -3,11 +3,13 @@ import { ChartMotion, Plot, Scene } from './chart-motion';
 const plot: Plot = { canvasWidth: 300, canvasHeight: 120, left: 20, top: 5, width: 270, height: 100, pxPerHour: 10 };
 const piled: Scene = {
   piled: true,
+  running: -1,
   blocks: [{ key: 'a:0', bucket: 0, base: 0, size: 4 }, { key: 'b:0', bucket: 0, base: 4, size: 3 }],
   goals: [{ y: 6, reached: true, faint: false }, { y: 6, reached: false, faint: false }, { y: null, reached: false, faint: true }],
 };
 const floating: Scene = {
   piled: false,
+  running: -1,
   blocks: [{ key: 'a:0', bucket: 0, base: 3, size: 4 }, { key: 'b:0', bucket: 0, base: 8, size: 2 }],
   goals: piled.goals.map((g) => ({ ...g, y: null })),
 };
@@ -46,6 +48,24 @@ describe('ChartMotion', () => {
     press();
     motion.sync(piled, plot, { kind: 'turn', direction: -1 });
     expect(picture()).toBe(rest);
+  });
+
+  it('keeps boiling the bar being counted, but not with reduced motion', async () => {
+    const running = { ...piled, running: 0 };
+    motion.sync(running, plot, { kind: 'enter' });
+    await wait(1800);
+    const one = picture();
+    await wait(200);
+    expect(picture()).not.toBe(one);
+    motion.destroy();
+
+    spyOnProperty(MediaQueryList.prototype, 'matches').and.returnValue(true);
+    motion = new ChartMotion(host, canvas);
+    motion.sync(running, plot, { kind: 'enter' });
+    await wait(400);
+    const still = picture();
+    await wait(200);
+    expect(picture()).toBe(still);
   });
 
   it('stops painting when destroyed halfway', async () => {
