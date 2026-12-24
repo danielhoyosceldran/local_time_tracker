@@ -315,7 +315,7 @@ inventar curvas o duraciones nuevas:
   Los estados de la tarjeta (parado / en marcha / comida) comparten una celda
   de grid: el que sale hace `tt-leave` encima del que entra (sin saltos) y la
   cabecera no se desmonta, solo entra/sale la etiqueta "activo".
-- **Dígitos de timers** (timer, comida, pomodoro): `appRollDigits` con
+- **Dígitos de timers** (timer, comida, pomodoro, progreso diario y semanal): `appRollDigits` con
   `tick="up|down"` cambia solo el dígito que cambia, 180 ms `--ease-out`,
   desliz de 30 % + fundido (sin blur, clip ni stagger: va cada segundo). Nada más
   que cambie cada segundo se anima. **Nunca** animes acciones de teclado.

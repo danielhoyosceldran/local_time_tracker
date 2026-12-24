@@ -20,6 +20,7 @@ import { WeeklySummary, GlobalBalance } from '../../models/time-entry.model';
 import { formatHoursToTime } from '../../utils/format';
 import { Observable, combineLatest } from 'rxjs';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { RollDigitsDirective } from '../../shared/roll-digits.directive';
 import { TranslationService } from '../../i18n';
 import { ExpectedHoursService } from '../../services/expected-hours.service';
 import { WeekMotion } from './week-motion';
@@ -35,7 +36,7 @@ function startOfWeek(now: Date): Date {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-weekly-summary',
   standalone: true,
-  imports: [CommonModule, TranslatePipe],
+  imports: [CommonModule, TranslatePipe, RollDigitsDirective],
   template: `
     <div
       #card
@@ -54,9 +55,9 @@ function startOfWeek(now: Date): Date {
       @if (weekSummary$ | async; as summary) {
         <!-- Hero number -->
         <div class="text-center my-1">
-          <div data-part="digits" class="text-4xl font-extrabold font-mono text-emerald-600 leading-none">
-            {{ formatHoursToTime(summary.hoursWorked) }}
-          </div>
+          <div data-part="digits" class="text-4xl font-extrabold font-mono text-emerald-600 leading-none"
+            [appRollDigits]="formatHoursToTime(summary.hoursWorked)" tick="up"
+          ></div>
           <div class="text-xs text-slate-500 mt-1">{{ 'weekly.of' | t }} {{ formatHoursToTime(summary.targetHours) }}</div>
         </div>
 

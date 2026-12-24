@@ -20,6 +20,7 @@ import { SettingsService } from '../../services/settings.service';
 import { ExpectedHoursService } from '../../services/expected-hours.service';
 import { formatDuration, formatClockTime } from '../../utils/format';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { RollDigitsDirective } from '../../shared/roll-digits.directive';
 import { EnterMotionDirective } from '../../shared/enter-motion.directive';
 import { dailyDemo } from './daily-demo';
 import { DailyMotion, DayState } from './daily-motion';
@@ -28,7 +29,7 @@ import { DailyMotion, DayState } from './daily-motion';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-daily-summary',
   standalone: true,
-  imports: [CommonModule, DecimalPipe, TranslatePipe, EnterMotionDirective],
+  imports: [CommonModule, DecimalPipe, TranslatePipe, EnterMotionDirective, RollDigitsDirective],
   template: `
     <div
       #card
@@ -71,9 +72,9 @@ import { DailyMotion, DayState } from './daily-motion';
         @if (day(); as d) {
           <div class="flex-1 flex flex-col justify-center">
             <div data-enter class="text-center mb-1">
-              <div data-part="digits" class="text-4xl font-extrabold font-mono text-slate-800 leading-none">
-                {{ formatDuration(d.ms) }}
-              </div>
+              <div data-part="digits" class="text-4xl font-extrabold font-mono text-slate-800 leading-none"
+                [appRollDigits]="formatDuration(d.ms)" tick="up"
+              ></div>
               <div class="text-xs text-slate-600 mt-1">{{ 'daily.of' | t }} 08:00:00</div>
             </div>
 
