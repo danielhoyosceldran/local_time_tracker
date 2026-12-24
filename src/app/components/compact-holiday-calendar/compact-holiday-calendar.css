@@ -3,6 +3,12 @@
   min-width: 130px;
   max-width: 250px;
 }
+/* Set by MagnetMotion: a moving magnet need not repaint the months out of view.
+   Not on the visible ones: it shifts their numbers by a fraction of a pixel and
+   puts them under the hand. */
+.month-cell.off-view {
+  contain: layout style;
+}
 
 /* A marked day is a magnet lying on its cell; it carries its own number. */
 .magnet {

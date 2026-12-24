@@ -40,6 +40,7 @@ export class MagnetMotion {
   private readonly handEl: HTMLElement;
   private readonly listeners = new AbortController();
   private readonly resize: ResizeObserver;
+  private readonly inView: IntersectionObserver;
   private readonly reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly pill = { left: 0, right: 0 };
 
@@ -76,6 +77,11 @@ export class MagnetMotion {
     this.resize = new ResizeObserver(() => this.measure());
     this.resize.observe(this.grid);
     this.resize.observe(part('modes'));
+    this.inView = new IntersectionObserver(
+      entries => entries.forEach(e => e.target.classList.toggle('off-view', !e.isIntersecting)),
+      { root: scroller, rootMargin: '150px 0px' },
+    );
+    this.grid.querySelectorAll('[data-month]').forEach(month => this.inView.observe(month));
   }
 
   // ------------------------------------------------------------------ state
@@ -192,6 +198,7 @@ export class MagnetMotion {
   destroy(): void {
     this.listeners.abort();
     this.resize.disconnect();
+    this.inView.disconnect();
     gsap.ticker.remove(this.tick);
     this.leaving.forEach(el => {
       gsap.killTweensOf(el);
