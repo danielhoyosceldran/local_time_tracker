@@ -1,0 +1,69 @@
+.month-cell {
+  flex: 1 1 250px;
+  min-width: 130px;
+  max-width: 250px;
+}
+
+/* A marked day is a magnet lying on its cell; it carries its own number. */
+.magnet {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Shadow under a lifted magnet. MagnetMotion sets --lift (0 stuck, 1 in hand). */
+.magnet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 8px 12px -2px rgb(15 23 42 / 0.4);
+  opacity: var(--lift, 0);
+}
+
+/* The magnet in the hand, under the printed numbers so they stay readable. */
+.hand {
+  --kind: 79 70 229;
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 4px;
+  background: rgb(var(--kind) / 0.24);
+  border: 1.5px solid rgb(var(--kind) / 0.85);
+  box-shadow: 0 6px 10px -3px rgb(15 23 42 / 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.hand[data-kind='public'] { --kind: 245 158 11; }
+.hand[data-kind='absence'] { --kind: 244 63 94; }
+
+/* Partial absence: the day fills from the bottom by the share not worked. */
+.tt-absence-partial {
+  background:
+    linear-gradient(to top, rgb(244 63 94 / 0.85) var(--off), rgb(244 63 94 / 0.14) var(--off)),
+    var(--tt-surface);
+  color: #9f1239;
+}
+:host-context(html.dark) .tt-absence-partial { color: #ffe4e6; }
+.tt-swatch-partial {
+  background: linear-gradient(to top, rgb(244 63 94 / 0.85) 50%, rgb(244 63 94 / 0.2) 50%);
+}
+
+/* Marks on a day stay on the board, over a magnet that lies on it. */
+.tt-today::after,
+.tt-editing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 2px;
+  pointer-events: none;
+}
+.tt-today::after { box-shadow: inset 0 0 0 2px var(--tt-surface, #fff), 0 0 0 2px var(--tt-focus, #6366f1); }
+.tt-editing::after { box-shadow: 0 0 0 2px var(--tt-focus, #6366f1); }

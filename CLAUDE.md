@@ -231,7 +231,7 @@ conjunto de utilidades Tailwind que usa la app. Si usas clases estándar
 ## Animaciones
 
 Tailwind + CSS + Web Animations API; `gsap` solo para lo que CSS no resuelve bien
-(hoy, el pomodoro y el progreso diario y semanal). Reutiliza esto en vez de
+(hoy, el pomodoro, el progreso diario y semanal y el calendario). Reutiliza esto en vez de
 inventar curvas o duraciones nuevas:
 
 - **Curvas** (tokens en [src/styles.css](src/styles.css), en Tailwind como
@@ -289,6 +289,18 @@ inventar curvas o duraciones nuevas:
   de cada día son una barra aparte sobre la completa, separada 2px. Con el timer
   en marcha, la barra superior de hoy hierve levemente (`.boil`, solo CSS:
   burbujas y borboteo de la superficie). Teclado: sin movimiento.
+- **Calendario** (GSAP): un planificador de pared metálico. El número está impreso y
+  nunca se mueve; cada día marcado es un imán (`[data-magnet]`) que lleva su propia
+  copia del número. Al marcar cae y se pega, empuja a los que toca y atrae a los
+  cercanos; al quitar se despega. Con ratón, la "mano" lleva un imán translúcido del tipo
+  elegido y, con el editor de ausencia abierto, espera sobre el día. Completar una
+  semana de lunes a viernes la hace saltar desde el último día. Los años son páginas
+  contiguas (el siguiente entra por la derecha). En
+  [compact-holiday-calendar/](src/app/components/compact-holiday-calendar/):
+  `magnet-board.ts` (física pura, testeada), `magnet-motion.ts` (motor sin Angular:
+  recibe el estado con `sync()` tras cada render y anima solo la diferencia) y el
+  componente. Solo caen los imanes a la vista. Teclado: instantáneo; movimiento
+  reducido: fundido. Antes de cambiar `year()` llama a `motion.leaveYear(dirección)`.
 - **Cambios de estado** (contenido que sustituye a otro): directiva `appEnter`
   ([enter-motion.directive.ts](src/app/shared/enter-motion.directive.ts),
   presets `swap`/`fade`/`reveal`/`pop`). No se ejecuta en la carga inicial ni si

@@ -1,5 +1,5 @@
 // src/app/components/compact-holiday-calendar/compact-holiday-calendar.ts
-import { AfterViewInit, afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
+import { AfterViewInit, afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -13,6 +13,8 @@ import { findPresetHoliday } from '../../data/public-holidays';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { TranslationService } from '../../i18n';
 import { WriteActionDirective } from '../../shared/write-action.directive';
+import { RollDigitsDirective } from '../../shared/roll-digits.directive';
+import { MagnetKind, MagnetMotion } from './magnet-motion';
 
 interface DayCell {
   date: string | null; // 'YYYY-MM-DD' or null for padding
@@ -28,7 +30,6 @@ interface MonthData {
 
 /** What a click on a free day adds. */
 type AddMode = HolidayType | 'absence';
-type CellType = 'personal' | 'public' | 'absence' | 'partial';
 
 function buildMonthData(year: number, month: number, name: string): MonthData {
   const firstDay = new Date(year, month, 1);
@@ -60,31 +61,10 @@ function buildMonthData(year: number, month: number, name: string): MonthData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-compact-holiday-calendar',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, WriteActionDirective],
-  styles: [`
-    .month-cell {
-      flex: 1 1 250px;
-      min-width: 130px;
-      max-width: 250px;
-    }
-    /* Partial absence: the day fills from the bottom by the share not worked. */
-    .tt-absence-partial {
-      background: linear-gradient(to top, rgb(244 63 94 / 0.85) var(--off), rgb(244 63 94 / 0.14) var(--off));
-      color: #9f1239;
-    }
-    .tt-absence-partial:hover {
-      background: linear-gradient(to top, rgb(225 29 72 / 0.9) var(--off), rgb(244 63 94 / 0.22) var(--off));
-    }
-    :host-context(html.dark) .tt-absence-partial { color: #ffe4e6; }
-    .tt-swatch-partial {
-      background: linear-gradient(to top, rgb(244 63 94 / 0.85) 50%, rgb(244 63 94 / 0.2) 50%);
-    }
-    /* Today keeps its mark when the day is already filled. */
-    .tt-today { box-shadow: inset 0 0 0 2px var(--tt-surface, #fff), 0 0 0 2px var(--tt-focus, #6366f1); position: relative; z-index: 1; }
-    .tt-editing { box-shadow: 0 0 0 2px var(--tt-focus, #6366f1); position: relative; z-index: 1; }
-  `],
+  imports: [CommonModule, FormsModule, TranslatePipe, WriteActionDirective, RollDigitsDirective],
+  styleUrl: './compact-holiday-calendar.css',
   template: `
-    <div class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white p-3 h-full flex flex-col overflow-hidden">
+    <div #root class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white p-3 h-full flex flex-col overflow-hidden">
       <!-- Title and year -->
       <div class="flex items-center justify-between gap-2 mb-2 shrink-0">
         <div class="flex items-center gap-1.5 min-w-0">
@@ -119,8 +99,9 @@ function buildMonthData(year: number, month: number, name: string): MonthData {
         <div class="shrink-0 mb-2 text-xs">
           <div class="flex items-end justify-between gap-2">
             <div class="flex items-baseline gap-1" [attr.title]="availableTitle(b)">
-              <span class="text-2xl font-extrabold font-mono leading-none tabular-nums"
-                [ngClass]="b.available < 0 ? 'text-red-600' : 'text-indigo-600'">{{ fmtDays(b.available) }}</span>
+              <span data-part="available" class="inline-block text-2xl font-extrabold font-mono leading-none tabular-nums"
+                [ngClass]="b.available < 0 ? 'text-red-600' : 'text-indigo-600'"
+                [appRollDigits]="fmtDays(b.available)" [tick]="balanceTick()"></span>
               <span class="text-slate-500">{{ 'holiday.left' | t }}</span>
             </div>
             <div class="flex items-center gap-1.5 h-6">
@@ -169,35 +150,45 @@ function buildMonthData(year: number, month: number, name: string): MonthData {
       <!-- What a click on a day adds. Doubles as colour key and yearly count. -->
       <div class="shrink-0 mb-2">
         <p id="holiday-add-label" class="text-[11px] text-slate-500 mb-1">{{ 'holiday.clickAdds' | t }}</p>
-        <div class="grid grid-cols-3 gap-0.5 bg-slate-100 rounded-lg p-0.5 text-[11px]" role="group" aria-labelledby="holiday-add-label">
-          @for (m of modes; track m.id) {
-            <button type="button"
-              (click)="addMode.set(m.id)" [attr.aria-pressed]="addMode() === m.id"
-              [attr.title]="modeTitle(m.id)"
-              class="flex flex-col items-center gap-0.5 min-w-0 px-0.5 py-1 rounded-md transition-colors active:scale-[0.97]"
-              [ngClass]="addMode() === m.id ? m.on + ' shadow-sm' : 'text-slate-600 hover:bg-white'"
-            >
-              <span class="max-w-full truncate leading-tight">{{ m.label | t }}</span>
-              <span class="flex items-center gap-1 font-mono font-bold text-sm leading-none tabular-nums">
-                <i aria-hidden="true" class="w-2 h-2 rounded-sm shrink-0" [ngClass]="addMode() === m.id ? 'bg-current' : m.swatch"></i>
-                @if (m.id === 'personal') {
-                  {{ personalCount() }}
-                } @else if (m.id === 'public') {
-                  {{ publicCount() }}
-                } @else {
-                  @if (absenceStats().days > 0 || absenceStats().hours === 0) {
-                    <span>{{ absenceStats().days }}</span>
-                  }
-                  @if (absenceStats().hours > 0) {
-                    <span class="flex items-center gap-0.5" [attr.title]="'absence.partial' | t">
-                      <i aria-hidden="true" class="w-2 h-2 rounded-sm tt-swatch-partial" [class.ring-1]="addMode() === 'absence'" [class.ring-white]="addMode() === 'absence'" [class.bg-white]="addMode() === 'absence'"></i>{{ fmtHours(absenceStats().hours) }}
-                    </span>
-                  }
-                }
-              </span>
-            </button>
-          }
+        <div data-part="modes" class="relative bg-slate-100 rounded-lg text-[11px]" role="group" aria-labelledby="holiday-add-label">
+          <div class="grid grid-cols-3 gap-0.5 p-0.5">
+            @for (m of modes; track m.id) {
+              <button type="button"
+                (click)="addMode.set(m.id)" [attr.aria-pressed]="addMode() === m.id" [attr.data-mode]="m.id"
+                [attr.title]="modeTitle(m.id)"
+                class="flex flex-col items-center gap-0.5 min-w-0 px-0.5 py-1 rounded-md transition active:scale-[0.97] text-slate-600 hover:bg-white"
+              ><ng-container *ngTemplateOutlet="modeFace; context: { $implicit: m, on: false }" /></button>
+            }
+          </div>
+          <!-- "Picked" copy of the three options: MagnetMotion clips it to the current one. -->
+          <div data-part="pill" aria-hidden="true" inert class="absolute inset-0 grid grid-cols-3 gap-0.5 p-0.5 pointer-events-none">
+            @for (m of modes; track m.id) {
+              <div class="flex flex-col items-center gap-0.5 min-w-0 px-0.5 py-1" [ngClass]="m.on">
+                <ng-container *ngTemplateOutlet="modeFace; context: { $implicit: m, on: true }" />
+              </div>
+            }
+          </div>
         </div>
+        <ng-template #modeFace let-m let-on="on">
+          <span class="max-w-full truncate leading-tight">{{ m.label | t }}</span>
+          <span [attr.data-count]="m.id" class="flex items-center gap-1 font-mono font-bold text-sm leading-none tabular-nums">
+            <i aria-hidden="true" class="w-2 h-2 rounded-sm shrink-0" [ngClass]="on ? 'bg-current' : m.swatch"></i>
+            @if (m.id === 'personal') {
+              {{ personalCount() }}
+            } @else if (m.id === 'public') {
+              {{ publicCount() }}
+            } @else {
+              @if (absenceStats().days > 0 || absenceStats().hours === 0) {
+                <span>{{ absenceStats().days }}</span>
+              }
+              @if (absenceStats().hours > 0) {
+                <span class="flex items-center gap-0.5" [attr.title]="'absence.partial' | t">
+                  <i aria-hidden="true" class="w-2 h-2 rounded-sm tt-swatch-partial" [class.ring-1]="on" [class.ring-white]="on" [class.bg-white]="on"></i>{{ fmtHours(absenceStats().hours) }}
+                </span>
+              }
+            }
+          </span>
+        </ng-template>
 
         @if (presets.length > 0) {
           <select appWriteAction
@@ -315,8 +306,9 @@ function buildMonthData(year: number, month: number, name: string): MonthData {
       }
 
       <!-- Year grid -->
-      <div #scroller class="flex-1 min-h-0 overflow-y-auto border-t border-slate-100 pt-2">
-        <div appWriteAction class="flex flex-wrap gap-x-3 gap-y-3 justify-center">
+      <div class="relative flex-1 min-h-0 overflow-hidden border-t border-slate-100">
+      <div #scroller class="h-full overflow-y-auto overflow-x-hidden pt-2">
+        <div appWriteAction data-part="board" class="relative flex flex-wrap gap-x-3 gap-y-3 justify-center">
           @for (month of months(); track month.key) {
             <div class="month-cell" [attr.data-month]="month.key">
               <!-- Month name -->
@@ -335,14 +327,18 @@ function buildMonthData(year: number, month: number, name: string): MonthData {
                   @for (cell of week; track $index) {
                     @if (cell.date) {
                       <button type="button"
-                        [class]="cellClass(cell, month.weeks, wi, $index)"
-                        [style.--off]="partialShare(cell.date)"
+                        [class]="cellClass(cell)"
                         [attr.title]="cellTitle(cell.date)"
                         [attr.aria-label]="cellLabel(cell.date)"
                         [attr.data-date]="cell.date"
                         [attr.aria-current]="cell.date === today ? 'date' : null"
-                        (click)="onCellClick(cell.date)"
-                      >{{ cell.day }}</button>
+                        (click)="onCellClick(cell.date, $event)"
+                      ><span class="relative z-[1]">{{ cell.day }}</span>
+                        @if (magnetClass(cell, month.weeks, wi, $index); as magnet) {
+                          <span data-magnet aria-hidden="true" class="magnet" [ngClass]="magnet"
+                            [style.--off]="partialShare(cell.date)">{{ cell.day }}</span>
+                        }
+                      </button>
                     } @else {
                       <div aria-hidden="true"></div>
                     }
@@ -351,7 +347,11 @@ function buildMonthData(year: number, month: number, name: string): MonthData {
               }
             </div>
           }
+          <div data-part="hand" data-kind="personal" aria-hidden="true" class="hand"></div>
         </div>
+      </div>
+      <!-- Copies of the years that are sliding out. -->
+      <div data-part="pages" aria-hidden="true" inert class="absolute inset-0 pointer-events-none"></div>
       </div>
     </div>
   `,
@@ -365,7 +365,12 @@ export class CompactHolidayCalendarComponent implements OnInit, AfterViewInit {
   private destroyRef = inject(DestroyRef);
   private kindButtons = viewChild<ElementRef<HTMLButtonElement>>('kindBtn');
   private scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
+  private root = viewChild.required<ElementRef<HTMLElement>>('root');
   private injector = inject(Injector);
+  private motion?: MagnetMotion;
+  private shownYear?: number;
+  /** Which way the balance rolls on its next change; null swaps it at once. */
+  readonly balanceTick = signal<'up' | 'down' | null>(null);
 
   readonly currentYear = new Date().getFullYear();
   readonly year = signal(this.currentYear);
@@ -440,6 +445,35 @@ export class CompactHolidayCalendarComponent implements OnInit, AfterViewInit {
     return Math.max(0, this.workdayHours() - this.draftHours());
   });
 
+  /** Every marked day of any year, for the motion to see what changed. */
+  private readonly marked = computed(() => {
+    const days = new Map<string, MagnetKind>();
+    for (const a of this.absenceMap().values()) days.set(a.date, a.hours === null ? 'absence' : 'partial');
+    for (const d of this.publicSet()) days.set(d, 'public');
+    for (const d of this.personalSet()) days.set(d, 'personal');
+    return days;
+  });
+
+  constructor() {
+    afterRenderEffect(() => {
+      const state = { year: this.year(), days: this.marked(), available: this.balance().available };
+      const editing = this.editingDate();
+      const mode = this.addMode();
+      untracked(() => {
+        if (!this.motion) {
+          this.motion = new MagnetMotion(this.root().nativeElement, this.scroller().nativeElement);
+          this.destroyRef.onDestroy(() => this.motion?.destroy());
+        }
+        // A new year starts at its own month, before the motion asks which days are in view.
+        if (this.shownYear !== state.year) this.scrollToStart();
+        this.shownYear = state.year;
+        this.motion.sync(state);
+        this.motion.setMode(mode);
+        this.motion.park(editing);
+      });
+    });
+  }
+
   ngOnInit(): void {
     this.presets = this.holidayDatesService.listPresets();
     this.holidayDatesService.store$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(store => {
@@ -457,25 +491,22 @@ export class CompactHolidayCalendarComponent implements OnInit, AfterViewInit {
       if (!box.clientHeight || box.scrollHeight <= box.clientHeight) return;
       observer.disconnect();
       this.scrollToStart();
+      this.motion?.enter();
     });
     observer.observe(box);
     this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
   shiftYear(delta: number): void {
+    this.motion?.leaveYear(delta);
+    this.balanceTick.set(null);
     this.year.update(y => y + delta);
     this.closeEditor();
-    this.showYear();
   }
 
   goToToday(): void {
     if (this.year() === this.currentYear) this.scrollToStart();
     else this.shiftYear(this.currentYear - this.year());
-  }
-
-  /** Once the newly picked year is painted, move to where it should start. */
-  private showYear(): void {
-    afterNextRender(() => this.scrollToStart(), { injector: this.injector });
   }
 
   /** Today's month in the current year, January in any other. */
@@ -500,7 +531,7 @@ export class CompactHolidayCalendarComponent implements OnInit, AfterViewInit {
     return what ? `${this.longDate(date)} · ${what}` : this.longDate(date);
   }
 
-  private cellType(cell: DayCell): CellType | null {
+  private cellType(cell: DayCell): MagnetKind | null {
     if (!cell.date) return null;
     if (this.personalSet().has(cell.date)) return 'personal';
     if (this.publicSet().has(cell.date)) return 'public';
@@ -521,47 +552,50 @@ export class CompactHolidayCalendarComponent implements OnInit, AfterViewInit {
     return this.personalSet().has(date) || this.publicSet().has(date);
   }
 
-  cellClass(cell: DayCell, weeks: DayCell[][], wi: number, di: number): string {
-    const baseCore = 'w-full aspect-square flex items-center justify-center text-[11px] tabular-nums select-none transition-colors focus-visible:relative focus-visible:z-10';
-    const editing = cell.date && cell.date === this.editingDate() ? ' tt-editing rounded-sm' : '';
-    const type = this.cellType(cell);
-    if (type) {
-      // Solid blocks merge with solid neighbours; a partial day stays a tile.
-      const solid = (c: DayCell | undefined) => {
-        const t = c ? this.cellType(c) : null;
-        return t !== null && t !== 'partial';
-      };
-      let corners = 'rounded-sm';
-      if (type !== 'partial') {
-        const week = weeks[wi];
-        const left = di > 0 && solid(week[di - 1]);
-        const right = di < week.length - 1 && solid(week[di + 1]);
-        const up = wi > 0 && solid(weeks[wi - 1][di]);
-        const down = wi < weeks.length - 1 && solid(weeks[wi + 1][di]);
-        corners = [
-          left || up ? '' : 'rounded-tl-sm',
-          right || up ? '' : 'rounded-tr-sm',
-          left || down ? '' : 'rounded-bl-sm',
-          right || down ? '' : 'rounded-br-sm',
-        ].join(' ');
-      }
-      const colors = {
-        personal: 'bg-indigo-600 text-white font-semibold cursor-pointer hover:bg-indigo-700',
-        public: 'bg-amber-500 text-amber-950 font-semibold cursor-pointer hover:bg-amber-600',
-        absence: 'bg-rose-500 text-white font-semibold cursor-pointer hover:bg-rose-600',
-        partial: 'tt-absence-partial font-semibold cursor-pointer',
-      }[type];
-      const todayMark = cell.date === this.today ? ' tt-today' : '';
-      return `${baseCore} ${corners} ${colors}${todayMark}${editing}`.replace(/\s+/g, ' ').trim();
-    }
+  /** The day printed on the board, whether or not a magnet covers it. */
+  cellClass(cell: DayCell): string {
+    const base = 'relative w-full aspect-square flex items-center justify-center rounded-sm text-[11px] tabular-nums select-none transition-colors cursor-pointer focus-visible:z-10';
+    const editing = cell.date === this.editingDate() ? ' tt-editing' : '';
+    const marked = this.cellType(cell) !== null;
     if (cell.date === this.today) {
-      return `${baseCore} rounded-sm text-indigo-700 font-bold cursor-pointer ring-2 ring-inset ring-indigo-500 bg-indigo-50${editing}`;
+      return marked
+        ? `${base} group text-slate-600 tt-today${editing}`
+        : `${base} text-indigo-700 font-bold ring-2 ring-inset ring-indigo-500 bg-indigo-50${editing}`;
     }
+    const tone = cell.isWeekend ? 'text-slate-500 bg-slate-50/50' : 'text-slate-600';
+    if (marked) return `${base} group ${tone}${editing}`;
     const hover = this.addMode() === 'absence' ? 'hover:bg-rose-50' : 'hover:bg-indigo-50';
-    if (cell.isWeekend) {
-      return `${baseCore} rounded-sm text-slate-500 bg-slate-50/50 cursor-pointer ${hover}${editing}`;
-    }
-    return `${baseCore} rounded-sm text-slate-600 cursor-pointer ${hover}${editing}`;
+    return `${base} ${tone} ${hover}${editing}`;
+  }
+
+  /** The magnet lying on a marked day, or null when the day is free. */
+  magnetClass(cell: DayCell, weeks: DayCell[][], wi: number, di: number): string | null {
+    const type = this.cellType(cell);
+    if (!type) return null;
+    const colors = {
+      personal: 'bg-indigo-600 text-white font-semibold',
+      public: 'bg-amber-500 text-amber-950 font-semibold',
+      absence: 'bg-rose-500 text-white font-semibold',
+      partial: 'tt-absence-partial font-semibold',
+    }[type];
+    if (type === 'partial') return `rounded-sm ${colors}`;
+    // Solid blocks merge with solid neighbours; a partial day stays a tile.
+    const solid = (c: DayCell | undefined) => {
+      const t = c ? this.cellType(c) : null;
+      return t !== null && t !== 'partial';
+    };
+    const week = weeks[wi];
+    const left = di > 0 && solid(week[di - 1]);
+    const right = di < week.length - 1 && solid(week[di + 1]);
+    const up = wi > 0 && solid(weeks[wi - 1][di]);
+    const down = wi < weeks.length - 1 && solid(weeks[wi + 1][di]);
+    const corners = [
+      left || up ? '' : 'rounded-tl-sm',
+      right || up ? '' : 'rounded-tr-sm',
+      left || down ? '' : 'rounded-bl-sm',
+      right || down ? '' : 'rounded-br-sm',
+    ].join(' ');
+    return `${corners} ${colors}`.replace(/\s+/g, ' ').trim();
   }
 
   /** Tooltip: what the day is (holiday name, vacation, absence and its hours). */
@@ -580,7 +614,10 @@ export class CompactHolidayCalendarComponent implements OnInit, AfterViewInit {
     return parts.join(' · ');
   }
 
-  onCellClick(date: string): void {
+  onCellClick(date: string, event?: MouseEvent): void {
+    // A click with detail 0 comes from the keyboard, which never animates.
+    const tick = event?.detail === 0 ? null : this.isHoliday(date) ? 'up' : 'down';
+    this.balanceTick.set(tick);
     if (this.isHoliday(date)) {
       this.holidayDatesService.removeHolidayDate(date);
       return;
@@ -674,12 +711,12 @@ export class CompactHolidayCalendarComponent implements OnInit, AfterViewInit {
     if (!value) return;
     const [city, year] = value.split('|');
     if (!city || !year) return;
+    const y = Number(year);
+    if (Number.isFinite(y) && y !== this.year()) this.motion?.leaveYear(y - this.year());
     this.holidayDatesService.loadPreset(city, year);
     // Show the year that was just loaded.
-    const y = Number(year);
     if (Number.isFinite(y) && y !== this.year()) {
       this.year.set(y);
-      this.showYear();
     }
   }
 
