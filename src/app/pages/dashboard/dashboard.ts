@@ -87,7 +87,8 @@ import { KeyboardShortcutsComponent } from '../../components/keyboard-shortcuts/
                with other tiles: a fixed height makes it scroll inside instead
                of stretching the whole row to the full year. -->
           <div class="tile min-h-[320px] sm:h-[28rem] xl:min-h-0 xl:h-full xl:row-span-4 xl:col-start-1 xl:row-start-2"
-               [class.tile--active]="viewState.mobileView() === 'calendar' || viewState.mobileView() === 'intervals'">
+               [class.tile--active]="viewState.mobileView() === 'calendar' || viewState.mobileView() === 'intervals'"
+               [class.tile--year]="viewState.activeTab() === 'calendar'">
             @if (viewState.activeTab() === 'calendar') {
               <app-compact-holiday-calendar appEnter class="block h-full" />
             } @else {
@@ -142,6 +143,12 @@ import { KeyboardShortcutsComponent } from '../../components/keyboard-shortcuts/
         display: block;
         min-height: calc(100dvh - 6rem);
         animation: tile-in 150ms var(--ease-out);
+      }
+      /* The year calendar scrolls inside its card, as on wider screens, so the
+         balance and the day type stay in reach. */
+      .tile.tile--active.tile--year {
+        height: calc(100dvh - 6rem);
+        min-height: 36rem;
       }
     }
     @keyframes tile-in { from { opacity: 0; } }

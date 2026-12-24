@@ -1,5 +1,5 @@
 // src/app/components/compact-holiday-calendar/compact-holiday-calendar.ts
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { AfterViewInit, afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -79,155 +79,145 @@ function buildMonthData(year: number, month: number, name: string): MonthData {
     .tt-swatch-partial {
       background: linear-gradient(to top, rgb(244 63 94 / 0.85) 50%, rgb(244 63 94 / 0.2) 50%);
     }
+    /* Today keeps its mark when the day is already filled. */
+    .tt-today { box-shadow: inset 0 0 0 2px var(--tt-surface, #fff), 0 0 0 2px var(--tt-focus, #6366f1); position: relative; z-index: 1; }
     .tt-editing { box-shadow: 0 0 0 2px var(--tt-focus, #6366f1); position: relative; z-index: 1; }
   `],
   template: `
     <div class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm shadow-slate-200/50 border border-white p-3 h-full flex flex-col overflow-hidden">
-      <!-- Header row -->
-      <div class="flex items-center justify-between mb-2 shrink-0 gap-2 flex-wrap">
-        <div class="flex items-center gap-1.5">
-          <svg aria-hidden="true" class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <!-- Title and year -->
+      <div class="flex items-center justify-between gap-2 mb-2 shrink-0">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <svg aria-hidden="true" class="w-4 h-4 shrink-0 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
           </svg>
-          <h3 class="text-slate-800 font-bold text-sm">{{ 'holiday.title' | t }}</h3>
-          <!-- Year stepper -->
-          <div class="flex items-center ml-1">
-            <button type="button" (click)="shiftYear(-1)"
-              class="hit-area p-1 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 active:scale-95 transition"
-              [attr.aria-label]="'holiday.prevYear' | t" [attr.title]="'holiday.prevYear' | t">
-              <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
-            </button>
-            <button type="button" (click)="goToCurrentYear()"
-              class="font-mono font-extrabold text-sm tabular-nums px-1 rounded transition-colors"
-              [ngClass]="year() === currentYear ? 'text-slate-800 cursor-default' : 'text-indigo-600 hover:bg-indigo-50'"
-              [attr.title]="year() === currentYear ? null : ('holiday.backToCurrentYear' | t)"
-              aria-live="polite">{{ year() }}</button>
-            <button type="button" (click)="shiftYear(1)"
-              class="hit-area p-1 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 active:scale-95 transition"
-              [attr.aria-label]="'holiday.nextYear' | t" [attr.title]="'holiday.nextYear' | t">
-              <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
-            </button>
-          </div>
+          <h3 class="text-slate-800 font-bold text-sm truncate">{{ 'holiday.title' | t }}</h3>
         </div>
-        <div class="flex items-center gap-2 text-xs flex-wrap">
-          <!-- Type toggle -->
-          <div class="flex items-center bg-slate-100 rounded-md p-0.5" role="group" [attr.title]="'holiday.typeTooltip' | t">
-            <button
-              type="button"
-              (click)="addMode.set('personal')" [attr.aria-pressed]="addMode() === 'personal'"
-              class="hit-area px-2 py-0.5 rounded whitespace-nowrap transition-colors"
-              [ngClass]="addMode() === 'personal' ? 'bg-indigo-600 text-white shadow' : 'text-slate-500 hover:text-slate-700'"
-            >{{ 'holiday.personal' | t }}</button>
-            <button
-              type="button"
-              (click)="addMode.set('public')" [attr.aria-pressed]="addMode() === 'public'"
-              class="hit-area px-2 py-0.5 rounded whitespace-nowrap transition-colors"
-              [ngClass]="addMode() === 'public' ? 'bg-amber-500 text-amber-950 shadow' : 'text-slate-500 hover:text-slate-700'"
-            >{{ 'holiday.public' | t }}</button>
-            <button
-              type="button"
-              (click)="addMode.set('absence')" [attr.aria-pressed]="addMode() === 'absence'"
-              [attr.title]="'holiday.absenceTooltip' | t"
-              class="hit-area px-2 py-0.5 rounded whitespace-nowrap transition-colors"
-              [ngClass]="addMode() === 'absence' ? 'bg-rose-500 text-white shadow' : 'text-slate-500 hover:text-slate-700'"
-            >{{ 'holiday.absence' | t }}</button>
-          </div>
-
-          <!-- Preset loader -->
-          @if (presets.length > 0) {
-            <select appWriteAction
-              [ngModel]="''"
-              (ngModelChange)="onPresetChange($event)"
-              class="text-xs border border-slate-200 rounded-md px-1.5 py-0.5 bg-white text-slate-600 hover:border-slate-300"
-              [attr.title]="'holiday.presetTooltip' | t"
-            >
-              <option value="" disabled>{{ 'holiday.loadPreset' | t }}</option>
-              @for (p of presets; track p.city + p.year) {
-                <option [value]="p.city + '|' + p.year">{{ p.city }} {{ p.year }} ({{ p.count }})</option>
-              }
-            </select>
-          }
+        <div class="flex items-center shrink-0">
+          <button type="button" (click)="shiftYear(-1)"
+            class="hit-area p-1 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 active:scale-95 transition"
+            [attr.aria-label]="'holiday.prevYear' | t" [attr.title]="'holiday.prevYear' | t">
+            <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <!-- Back to this year, or to today's month when already on it. -->
+          <button type="button" (click)="goToToday()"
+            class="font-mono font-extrabold text-sm tabular-nums px-1 rounded transition-colors hover:bg-indigo-50 active:scale-95"
+            [ngClass]="year() === currentYear ? 'text-slate-800' : 'text-indigo-600'"
+            [attr.title]="(year() === currentYear ? 'holiday.goToToday' : 'holiday.backToCurrentYear') | t"
+            aria-live="polite">{{ year() }}</button>
+          <button type="button" (click)="shiftYear(1)"
+            class="hit-area p-1 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 active:scale-95 transition"
+            [attr.aria-label]="'holiday.nextYear' | t" [attr.title]="'holiday.nextYear' | t">
+            <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+          </button>
         </div>
       </div>
 
-      <!-- Year summary -->
+      <!-- Vacation balance -->
       @if (balance(); as b) {
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2 px-2 py-1.5 bg-indigo-50 rounded-lg border border-indigo-100 shrink-0 text-xs">
-          <!-- Remaining badge -->
-          <div class="flex items-center gap-1 mr-1" [attr.title]="availableTitle(b)">
-            <span class="text-xl font-extrabold font-mono leading-none tabular-nums"
-              [ngClass]="b.available < 0 ? 'text-red-600' : 'text-indigo-600'">{{ fmtDays(b.available) }}</span>
-            <span class="text-indigo-400 leading-none">{{ 'holiday.left' | t }}</span>
+        <div class="shrink-0 mb-2 text-xs">
+          <div class="flex items-end justify-between gap-2">
+            <div class="flex items-baseline gap-1" [attr.title]="availableTitle(b)">
+              <span class="text-2xl font-extrabold font-mono leading-none tabular-nums"
+                [ngClass]="b.available < 0 ? 'text-red-600' : 'text-indigo-600'">{{ fmtDays(b.available) }}</span>
+              <span class="text-slate-500">{{ 'holiday.left' | t }}</span>
+            </div>
+            <div class="flex items-center gap-1.5 h-6">
+              <span class="text-slate-500" [attr.title]="totalTitle(b)">{{ 'holiday.total' | t }}</span>
+              @if (editMode()) {
+                <input
+                  type="number" min="0" step="0.5" [attr.aria-label]="'holiday.totalForYear' | t: { year: year() }"
+                  [(ngModel)]="editTotal"
+                  (keyup.enter)="saveEdit()"
+                  (keyup.escape)="cancelEdit()"
+                  class="w-12 px-1 py-0.5 border border-indigo-300 rounded text-slate-900 font-semibold text-center focus:ring-1 focus:ring-indigo-500"
+                  autofocus
+                />
+                <button type="button" [attr.aria-label]="'holiday.saveTitle' | t" (click)="saveEdit()" class="hit-area p-1 rounded text-emerald-600 hover:bg-slate-100 active:scale-95 transition" [attr.title]="'holiday.saveTitle' | t">
+                  <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                  </svg>
+                </button>
+                <button type="button" [attr.aria-label]="'holiday.cancelTitle' | t" (click)="cancelEdit()" class="hit-area p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 active:scale-95 transition" [attr.title]="'holiday.cancelTitle' | t">
+                  <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                </button>
+              } @else {
+                <span class="font-semibold text-slate-700 tabular-nums" [attr.title]="totalTitle(b)">{{ fmtDays(b.total) }}</span>
+                <button type="button" appWriteAction [attr.aria-label]="'holiday.editTotalYear' | t: { year: year() }" (click)="startEdit(b.total)" class="hit-area p-1 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 active:scale-95 transition" [attr.title]="'holiday.editTotalYear' | t: { year: year() }">
+                  <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                  </svg>
+                </button>
+              }
+            </div>
           </div>
-          <div class="w-px h-5 bg-indigo-200"></div>
-          <!-- Total -->
-          <span class="text-slate-500" [attr.title]="totalTitle(b)">{{ 'holiday.total' | t }}</span>
-          @if (editMode()) {
-            <input
-              type="number" min="0" step="0.5" [attr.aria-label]="'holiday.totalForYear' | t: { year: year() }"
-              [(ngModel)]="editTotal"
-              (keyup.enter)="saveEdit()"
-              (keyup.escape)="cancelEdit()"
-              class="w-10 px-1 py-0.5 border border-indigo-300 rounded text-slate-900 font-semibold text-center focus:ring-1 focus:ring-indigo-500"
-              autofocus
-            />
-            <button [attr.aria-label]="'holiday.saveTitle' | t" (click)="saveEdit()" class="text-green-600 hover:text-green-700" [attr.title]="'holiday.saveTitle' | t">
-              <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-              </svg>
-            </button>
-            <button [attr.aria-label]="'holiday.cancelTitle' | t" (click)="cancelEdit()" class="text-red-500 hover:text-red-600" [attr.title]="'holiday.cancelTitle' | t">
-              <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-              </svg>
-            </button>
-          } @else {
-            <span class="font-semibold text-slate-700 tabular-nums" [attr.title]="totalTitle(b)">{{ fmtDays(b.total) }}</span>
-            <button appWriteAction [attr.aria-label]="'holiday.editTotalYear' | t: { year: year() }" (click)="startEdit(b.total)" class="hit-area p-1 -m-1 text-slate-500 hover:text-indigo-500" [attr.title]="'holiday.editTotalYear' | t: { year: year() }">
-              <svg aria-hidden="true" class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-              </svg>
-            </button>
-          }
-          <div class="w-px h-5 bg-indigo-200"></div>
           <!-- Carried over from last year (until the end of February) -->
           @if (b.carryIn > 0) {
-            <span class="flex items-center gap-1" [attr.title]="carryTitle(b)">
-              <span class="text-slate-500">{{ 'holiday.carryFrom' | t: { year: year() - 1 } }}</span>
+            <p class="mt-1 text-slate-500" [attr.title]="carryTitle(b)">
+              {{ 'holiday.carryFrom' | t: { year: year() - 1 } }}
               <span class="font-semibold tabular-nums"
-                [ngClass]="b.carryExpired ? 'text-slate-500 line-through' : 'text-emerald-700'">+{{ fmtDays(b.carryIn) }}</span>
-              <span class="text-slate-500">
-                {{ (b.carryExpired ? 'holiday.carryExpired' : 'holiday.carryUntil') | t: { date: shortDate(b.carryDeadline) } }}
-              </span>
-            </span>
-            <div class="w-px h-5 bg-indigo-200"></div>
+                [ngClass]="b.carryExpired ? 'line-through' : 'text-emerald-700'">+{{ fmtDays(b.carryIn) }}</span>
+              · {{ (b.carryExpired ? 'holiday.carryExpired' : 'holiday.carryUntil') | t: { date: shortDate(b.carryDeadline) } }}
+            </p>
           }
-          <!-- Personal used (counts toward quota) -->
-          <span class="text-slate-500">{{ 'holiday.used' | t }}</span>
-          <span class="font-semibold text-orange-700 min-w-[1.25rem] text-center">{{ personalCount() }}</span>
-          <div class="w-px h-5 bg-indigo-200"></div>
-          <!-- Public count (informational) -->
-          <span class="text-slate-500">{{ 'holiday.publicLabel' | t }}</span>
-          <span class="font-semibold text-amber-700 min-w-[1.25rem] text-center">{{ publicCount() }}</span>
-          <div class="w-px h-5 bg-indigo-200"></div>
-          <!-- Absences (do not consume the quota) -->
-          <span class="text-slate-500" [attr.title]="'holiday.absencesHint' | t">{{ 'holiday.absencesLabel' | t }}</span>
-          <span class="font-semibold text-rose-700 text-center tabular-nums">
-            @if (absenceStats().days === 0 && absenceStats().hours === 0) {
-              0
-            } @else {
-              @if (absenceStats().days > 0) { {{ 'holiday.daysShort' | t: { n: absenceStats().days } }} }
-              @if (absenceStats().days > 0 && absenceStats().hours > 0) { · }
-              @if (absenceStats().hours > 0) { {{ fmtHours(absenceStats().hours) }} }
-            }
-          </span>
         </div>
       }
 
+      <!-- What a click on a day adds. Doubles as colour key and yearly count. -->
+      <div class="shrink-0 mb-2">
+        <p id="holiday-add-label" class="text-[11px] text-slate-500 mb-1">{{ 'holiday.clickAdds' | t }}</p>
+        <div class="grid grid-cols-3 gap-0.5 bg-slate-100 rounded-lg p-0.5 text-[11px]" role="group" aria-labelledby="holiday-add-label">
+          @for (m of modes; track m.id) {
+            <button type="button"
+              (click)="addMode.set(m.id)" [attr.aria-pressed]="addMode() === m.id"
+              [attr.title]="modeTitle(m.id)"
+              class="flex flex-col items-center gap-0.5 min-w-0 px-0.5 py-1 rounded-md transition-colors active:scale-[0.97]"
+              [ngClass]="addMode() === m.id ? m.on + ' shadow-sm' : 'text-slate-600 hover:bg-white'"
+            >
+              <span class="max-w-full truncate leading-tight">{{ m.label | t }}</span>
+              <span class="flex items-center gap-1 font-mono font-bold text-sm leading-none tabular-nums">
+                <i aria-hidden="true" class="w-2 h-2 rounded-sm shrink-0" [ngClass]="addMode() === m.id ? 'bg-current' : m.swatch"></i>
+                @if (m.id === 'personal') {
+                  {{ personalCount() }}
+                } @else if (m.id === 'public') {
+                  {{ publicCount() }}
+                } @else {
+                  @if (absenceStats().days > 0 || absenceStats().hours === 0) {
+                    <span>{{ absenceStats().days }}</span>
+                  }
+                  @if (absenceStats().hours > 0) {
+                    <span class="flex items-center gap-0.5" [attr.title]="'absence.partial' | t">
+                      <i aria-hidden="true" class="w-2 h-2 rounded-sm tt-swatch-partial" [class.ring-1]="addMode() === 'absence'" [class.ring-white]="addMode() === 'absence'" [class.bg-white]="addMode() === 'absence'"></i>{{ fmtHours(absenceStats().hours) }}
+                    </span>
+                  }
+                }
+              </span>
+            </button>
+          }
+        </div>
+
+        @if (presets.length > 0) {
+          <select appWriteAction
+            [ngModel]="''"
+            (ngModelChange)="onPresetChange($event)"
+            class="mt-1.5 w-full text-xs border border-slate-200 rounded-lg px-1.5 py-1 bg-white text-slate-600 hover:border-slate-300"
+            [attr.title]="'holiday.presetTooltip' | t"
+            [attr.aria-label]="'holiday.presetTooltip' | t"
+          >
+            <option value="" disabled>{{ 'holiday.loadPreset' | t }}</option>
+            @for (p of presets; track p.city + p.year) {
+              <option [value]="p.city + '|' + p.year">{{ p.city }} {{ p.year }} ({{ p.count }})</option>
+            }
+          </select>
+        }
+      </div>
+
       <!-- Absence editor -->
       @if (editingDate(); as date) {
-        <div animate.leave="tt-leave" class="shrink-0 mb-2">
+        <div animate.leave="tt-leave" class="min-h-0 overflow-y-auto mb-2">
           <form
             class="tt-popover origin-top rounded-xl border border-slate-200 bg-white p-3 shadow-md shadow-slate-200/50 text-xs"
             (submit)="$event.preventDefault(); saveAbsence()"
@@ -325,12 +315,12 @@ function buildMonthData(year: number, month: number, name: string): MonthData {
       }
 
       <!-- Year grid -->
-      <div class="flex-1 overflow-y-auto">
-        <div appWriteAction class="flex flex-wrap gap-2 justify-center">
+      <div #scroller class="flex-1 min-h-0 overflow-y-auto border-t border-slate-100 pt-2">
+        <div appWriteAction class="flex flex-wrap gap-x-3 gap-y-3 justify-center">
           @for (month of months(); track month.key) {
-            <div class="month-cell">
+            <div class="month-cell" [attr.data-month]="month.key">
               <!-- Month name -->
-              <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1 text-center">
+              <div class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-1 text-center">
                 {{ month.name }}
               </div>
               <!-- Day headers -->
@@ -348,7 +338,9 @@ function buildMonthData(year: number, month: number, name: string): MonthData {
                         [class]="cellClass(cell, month.weeks, wi, $index)"
                         [style.--off]="partialShare(cell.date)"
                         [attr.title]="cellTitle(cell.date)"
-                        [attr.aria-label]="cellTitle(cell.date) ?? cell.date"
+                        [attr.aria-label]="cellLabel(cell.date)"
+                        [attr.data-date]="cell.date"
+                        [attr.aria-current]="cell.date === today ? 'date' : null"
                         (click)="onCellClick(cell.date)"
                       >{{ cell.day }}</button>
                     } @else {
@@ -361,18 +353,10 @@ function buildMonthData(year: number, month: number, name: string): MonthData {
           }
         </div>
       </div>
-
-      <!-- Legend -->
-      <div class="shrink-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-2 mt-1 border-t border-slate-100 text-[11px] text-slate-500">
-        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-indigo-600"></i>{{ 'holiday.personal' | t }}</span>
-        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-amber-500"></i>{{ 'holiday.public' | t }}</span>
-        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-rose-500"></i>{{ 'holiday.absence' | t }}</span>
-        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm tt-swatch-partial"></i>{{ 'absence.partial' | t }}</span>
-      </div>
     </div>
   `,
 })
-export class CompactHolidayCalendarComponent implements OnInit {
+export class CompactHolidayCalendarComponent implements OnInit, AfterViewInit {
   private holidayDatesService = inject(HolidayDatesService);
   private holidayService = inject(HolidayService);
   private absenceService = inject(AbsenceService);
@@ -380,11 +364,18 @@ export class CompactHolidayCalendarComponent implements OnInit {
   private translation = inject(TranslationService);
   private destroyRef = inject(DestroyRef);
   private kindButtons = viewChild<ElementRef<HTMLButtonElement>>('kindBtn');
+  private scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
+  private injector = inject(Injector);
 
   readonly currentYear = new Date().getFullYear();
   readonly year = signal(this.currentYear);
   readonly today = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; })();
   readonly kinds = ABSENCE_KINDS;
+  readonly modes = [
+    { id: 'personal', label: 'holiday.personal', on: 'bg-indigo-600 text-white', swatch: 'bg-indigo-600' },
+    { id: 'public', label: 'holiday.public', on: 'bg-amber-500 text-amber-950', swatch: 'bg-amber-500' },
+    { id: 'absence', label: 'holiday.absence', on: 'bg-rose-500 text-white', swatch: 'bg-rose-500' },
+  ] as const;
   readonly noteMax = ABSENCE_NOTE_MAX;
 
   readonly months = computed(() => {
@@ -459,13 +450,54 @@ export class CompactHolidayCalendarComponent implements OnInit {
     this.holidayService.holidays$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(c => this.vacationConfig.set(c));
   }
 
+  ngAfterViewInit(): void {
+    const box = this.scroller().nativeElement;
+    const observer = new ResizeObserver(() => {
+      // Wait until the year overflows its box: before that there is nowhere to scroll.
+      if (!box.clientHeight || box.scrollHeight <= box.clientHeight) return;
+      observer.disconnect();
+      this.scrollToStart();
+    });
+    observer.observe(box);
+    this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
   shiftYear(delta: number): void {
     this.year.update(y => y + delta);
     this.closeEditor();
+    this.showYear();
   }
 
-  goToCurrentYear(): void {
-    if (this.year() !== this.currentYear) this.shiftYear(this.currentYear - this.year());
+  goToToday(): void {
+    if (this.year() === this.currentYear) this.scrollToStart();
+    else this.shiftYear(this.currentYear - this.year());
+  }
+
+  /** Once the newly picked year is painted, move to where it should start. */
+  private showYear(): void {
+    afterNextRender(() => this.scrollToStart(), { injector: this.injector });
+  }
+
+  /** Today's month in the current year, January in any other. */
+  private scrollToStart(): void {
+    const box = this.scroller().nativeElement;
+    const month = this.year() === this.currentYear
+      ? box.querySelector(`[data-month="${Number(this.today.slice(5, 7)) - 1}"]`)
+      : null;
+    box.scrollTop = month
+      ? box.scrollTop + month.getBoundingClientRect().top - box.getBoundingClientRect().top
+      : 0;
+  }
+
+  modeTitle(mode: AddMode): string {
+    if (mode === 'absence') return this.tr('holiday.absenceTooltip');
+    return this.tr('holiday.typeTooltip');
+  }
+
+  /** Spoken name of a day: the full date plus what it is. */
+  cellLabel(date: string): string {
+    const what = this.cellTitle(date);
+    return what ? `${this.longDate(date)} · ${what}` : this.longDate(date);
   }
 
   private cellType(cell: DayCell): CellType | null {
@@ -490,7 +522,7 @@ export class CompactHolidayCalendarComponent implements OnInit {
   }
 
   cellClass(cell: DayCell, weeks: DayCell[][], wi: number, di: number): string {
-    const baseCore = 'w-full aspect-square flex items-center justify-center text-[11px] select-none transition-colors';
+    const baseCore = 'w-full aspect-square flex items-center justify-center text-[11px] tabular-nums select-none transition-colors focus-visible:relative focus-visible:z-10';
     const editing = cell.date && cell.date === this.editingDate() ? ' tt-editing rounded-sm' : '';
     const type = this.cellType(cell);
     if (type) {
@@ -519,10 +551,11 @@ export class CompactHolidayCalendarComponent implements OnInit {
         absence: 'bg-rose-500 text-white font-semibold cursor-pointer hover:bg-rose-600',
         partial: 'tt-absence-partial font-semibold cursor-pointer',
       }[type];
-      return `${baseCore} ${corners} ${colors}${editing}`.replace(/\s+/g, ' ').trim();
+      const todayMark = cell.date === this.today ? ' tt-today' : '';
+      return `${baseCore} ${corners} ${colors}${todayMark}${editing}`.replace(/\s+/g, ' ').trim();
     }
     if (cell.date === this.today) {
-      return `${baseCore} rounded-sm text-slate-600 cursor-pointer ring-2 ring-indigo-500 bg-indigo-50${editing}`;
+      return `${baseCore} rounded-sm text-indigo-700 font-bold cursor-pointer ring-2 ring-inset ring-indigo-500 bg-indigo-50${editing}`;
     }
     const hover = this.addMode() === 'absence' ? 'hover:bg-rose-50' : 'hover:bg-indigo-50';
     if (cell.isWeekend) {
@@ -568,7 +601,12 @@ export class CompactHolidayCalendarComponent implements OnInit {
     this.draftNote.set(existing?.note ?? '');
     this.editingDate.set(date);
     // Focus the first reason once the panel is in the DOM.
-    setTimeout(() => this.kindButtons()?.nativeElement.focus());
+    setTimeout(() => this.kindButtons()?.nativeElement.focus({ preventScroll: true }));
+    // The panel takes height from the grid: keep the day being edited in sight.
+    afterNextRender(() => {
+      this.scroller().nativeElement
+        .querySelector(`[data-date="${date}"]`)?.scrollIntoView({ block: 'nearest' });
+    }, { injector: this.injector });
   }
 
   closeEditor(): void {
@@ -639,7 +677,10 @@ export class CompactHolidayCalendarComponent implements OnInit {
     this.holidayDatesService.loadPreset(city, year);
     // Show the year that was just loaded.
     const y = Number(year);
-    if (Number.isFinite(y) && y !== this.year()) this.year.set(y);
+    if (Number.isFinite(y) && y !== this.year()) {
+      this.year.set(y);
+      this.showYear();
+    }
   }
 
   startEdit(current: number): void {

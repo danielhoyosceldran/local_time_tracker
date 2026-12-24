@@ -315,6 +315,8 @@ export const ca: Record<TranslationKey, string> = {
   'holiday.total': 'Total',
   'holiday.used': 'Usats',
   'holiday.publicLabel': 'Públic',
+  'holiday.clickAdds': 'En clicar un dia s\'afegeix',
+  'holiday.goToToday': 'Ves a avui',
   'holiday.typeTooltip': 'Tipus a afegir en clicar un dia',
   'holiday.presetTooltip': 'Carregar festius públics d\'una ciutat per a un any',
   'holiday.saveTitle': 'Desar',

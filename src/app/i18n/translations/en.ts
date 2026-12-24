@@ -313,6 +313,8 @@ export const en = {
   'holiday.total': 'Total',
   'holiday.used': 'Used',
   'holiday.publicLabel': 'Public',
+  'holiday.clickAdds': 'Click a day to add',
+  'holiday.goToToday': 'Go to today',
   'holiday.typeTooltip': 'Type to add when clicking a day',
   'holiday.presetTooltip': 'Load city public holidays for a year',
   'holiday.saveTitle': 'Save',
