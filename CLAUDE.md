@@ -231,7 +231,7 @@ conjunto de utilidades Tailwind que usa la app. Si usas clases estándar
 ## Animaciones
 
 Tailwind + CSS + Web Animations API; `gsap` solo para lo que CSS no resuelve bien
-(hoy, el pomodoro, el progreso diario y semanal, el calendario, el gráfico y los modales). Reutiliza esto en vez de
+(hoy, el pomodoro, el progreso diario y semanal, el calendario, el gráfico, la antigüedad y los modales). Reutiliza esto en vez de
 inventar curvas o duraciones nuevas:
 
 - **Curvas** (tokens en [src/styles.css](src/styles.css), en Tailwind como
@@ -330,6 +330,27 @@ inventar curvas o duraciones nuevas:
   transparentes); el tooltip es un popover HTML sobre la barra (`chart-tooltip.ts`)
   y el eje de horas tiene ancho fijo (`HOURS_AXIS_WIDTH`) para que nada se desplace en
   horizontal al cambiar de modo. Teclado: instantáneo; movimiento reducido: fundido.
+- **Antigüedad en la empresa** (GSAP): un cielo con **una constelación real por año**
+  (hasta 50, de la más a la menos reconocible). En reposo la tarjeta es la de siempre;
+  con el ratón encima cae la noche desde donde entró el puntero, se encienden del año más
+  antiguo al actual y al salir amanece más rápido. Los 6 últimos años van grandes; los
+  anteriores, pequeños y tenues al fondo. La del año en curso solo tiene encendidas las
+  estrellas de los meses cumplidos. Señalar una muestra su nombre y su año. **Clic** (o toque,
+  o Intro): el mismo cielo a pantalla completa (`sky-panorama.ts`), con el nombre y el año de
+  cada constelación. La ventana nace en la tarjeta y cada estrella viaja a su nuevo sitio; se
+  cierra por el mismo camino con otro clic en cualquier punto, la cruz o Escape. Tras un toque la
+  tarjeta está de día, así que la noche cae desde el dedo. Con teclado es instantáneo;
+  movimiento reducido: fundido.
+  Piezas comunes en [shared/sky/](src/app/shared/sky/): `constellations.ts` (catálogo),
+  `sky-layout.ts` (reparto) y `sky.ts` (simulación), puros y testeados, y `sky-paint.ts`
+  (canvas). Motores sin Angular: `tenure-motion.ts` (tarjeta; el estado llega con
+  `update()`; `hold()`/`snapshot()`/`land()`/`release()` son el relevo con la pantalla
+  completa), `panorama-motion.ts` (pantalla completa: un solo valor, `grown`, de 0 = tarjeta a
+  1 = ventana, del que sale todo) y `celebration-motion.ts` (felicitación: el cielo de los años anteriores al
+  fondo, la constelación de este año dibujándose en la tarjeta y, al cerrarse, una lluvia
+  de estrellas que sale de ella). Se felicita a los 6 meses y **cada año**. En desarrollo, o
+  con `?tenure`, un botón flotante (`tenure-demo.ts`) lanza la felicitación de cualquier
+  año sin guardar nada.
 - **Cambios de estado** (contenido que sustituye a otro): directiva `appEnter`
   ([enter-motion.directive.ts](src/app/shared/enter-motion.directive.ts),
   presets `swap`/`fade`/`reveal`/`pop`). No se ejecuta en la carga inicial ni si

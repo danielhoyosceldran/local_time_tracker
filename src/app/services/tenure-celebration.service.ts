@@ -4,10 +4,10 @@ import { Injectable } from '@angular/core';
 export type MilestoneKind = 'months' | 'years';
 
 export interface TenureMilestone {
-  /** Stable identifier persisted in localStorage: '6m', '1y', '5y', '10y'… */
+  /** Stable identifier persisted in localStorage: '6m', '1y', '2y', '3y'… */
   key: string;
   kind: MilestoneKind;
-  /** 6 (months) or 1/5/10/15… (years). */
+  /** 6 (months) or 1/2/3… (years). */
   value: number;
 }
 
@@ -33,7 +33,8 @@ function parseStart(raw: string): Date | null {
 /**
  * Decides when to congratulate the worker on their company tenure.
  *
- * Milestones: 6 months, 1 year, then every 5 years (5, 10, 15…). The set of
+ * Milestones: 6 months, then every year: each one completes a constellation of
+ * the seniority card. The set of
  * milestones already celebrated is persisted as a string[] in localStorage, so
  * each one fires exactly once — even across reloads and devices using the same
  * browser.
@@ -44,8 +45,7 @@ export class TenureCelebrationService {
   private reachedMilestones(start: Date, today: Date): TenureMilestone[] {
     const reached: TenureMilestone[] = [];
     if (addMonths(start, 6) <= today) reached.push({ key: '6m', kind: 'months', value: 6 });
-    if (addMonths(start, 12) <= today) reached.push({ key: '1y', kind: 'years', value: 1 });
-    for (let y = 5; ; y += 5) {
+    for (let y = 1; ; y++) {
       if (addMonths(start, y * 12) <= today) {
         reached.push({ key: `${y}y`, kind: 'years', value: y });
       } else break;

@@ -1,0 +1,31 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+/* The same night in both themes: dark above, violet by the horizon. */
+.night {
+  background: var(--tt-night);
+  color: #fff;
+}
+
+.night .soft {
+  color: #c7d2fe;
+}
+
+/* Night covers the edit button, so mirror its focus ring on the copy. */
+.card:has([data-edit]:focus-visible) .night [data-edit-copy] {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* The ring goes around the whole card, not around the button that covers it. */
+[data-sky]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.card:has([data-sky]:focus-visible) {
+  outline: 2px solid var(--tt-tenure);
+  outline-offset: 2px;
+}
