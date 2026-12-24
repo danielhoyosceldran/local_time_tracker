@@ -45,7 +45,13 @@ export class Tide {
   ) {
     this.measure(host);
     this.resize = new ResizeObserver(() => {
+      const wasHidden = !this.width;
       this.measure(host);
+      // Nobody saw what happened meanwhile: show the water where it is now.
+      if (wasHidden && this.width) {
+        this.settle();
+        this.wake();
+      }
       this.render();
     });
     this.resize.observe(host);
@@ -157,13 +163,28 @@ export class Tide {
   }
 
   private wake(): void {
-    if (this.awake) return;
+    // A hidden card (another mobile view) has no size: it wakes when shown.
+    if (this.awake || !this.width) return;
     this.awake = true;
     this.accumulator = 0;
     gsap.ticker.add(this.tick);
   }
 
+  private sleep(): void {
+    this.awake = false;
+    gsap.ticker.remove(this.tick);
+  }
+
+  /** Still water at its level. */
+  private settle(): void {
+    this.y.fill(0);
+    this.v.fill(0);
+    this.level = this.target;
+    this.levelVelocity = 0;
+  }
+
   private readonly tick = (_time: number, delta: number): void => {
+    if (!this.width) return this.sleep();
     this.accumulator = Math.min(this.accumulator + delta / 1000, 0.05);
     while (this.accumulator >= STEP) {
       this.simulate();
@@ -172,12 +193,8 @@ export class Tide {
 
     const calm = this.isCalm();
     if (calm && this.ambient.swell === 0 && !gsap.isTweening(this.ambient)) {
-      this.y.fill(0);
-      this.v.fill(0);
-      this.level = this.target;
-      this.levelVelocity = 0;
-      this.awake = false;
-      gsap.ticker.remove(this.tick);
+      this.settle();
+      this.sleep();
       return this.render();
     }
     // Only the slow ambient swell is moving: half the frames are enough.
