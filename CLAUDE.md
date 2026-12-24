@@ -231,7 +231,7 @@ conjunto de utilidades Tailwind que usa la app. Si usas clases estándar
 ## Animaciones
 
 Tailwind + CSS + Web Animations API; `gsap` solo para lo que CSS no resuelve bien
-(hoy, el pomodoro, el progreso diario y semanal, el calendario y los modales). Reutiliza esto en vez de
+(hoy, el pomodoro, el progreso diario y semanal, el calendario, el gráfico y los modales). Reutiliza esto en vez de
 inventar curvas o duraciones nuevas:
 
 - **Curvas** (tokens en [src/styles.css](src/styles.css), en Tailwind como
@@ -306,6 +306,21 @@ inventar curvas o duraciones nuevas:
   recibe el estado con `sync()` tras cada render y anima solo la diferencia) y el
   componente. Solo caen los imanes a la vista. Teclado: instantáneo; movimiento
   reducido: fundido. Antes de cambiar `year()` llama a `motion.leaveYear(dirección)`.
+- **Gráfico** (GSAP): cada fichaje es un bloque de tiempo, con el mismo grosor en
+  los dos modos. En "intervalos" flota a su hora; en "horas" cae y se apila: lo
+  alto del montón es exactamente lo trabajado. Sin líneas: el objetivo de cada día
+  es una marca ámbar sobre su montón (tenue si es futuro o anterior al primer
+  fichaje) y el montón pasa de índigo a verde, de abajo arriba, si lo alcanza
+  (tokens `--tt-chart-short|done|mark`, en hex). Al cambiar de modo o periodo, los
+  mismos bloques (misma `key`) van a su nuevo sitio en una ola que nace en el botón
+  pulsado; las flechas pasan de página y los montones se inclinan por inercia. En
+  [monthly-chart/](src/app/components/monthly-chart/): `chart-blocks.ts` (fichajes →
+  bloques, puro, testeado), `block-board.ts` (física pura, testeada),
+  `chart-motion.ts` (motor sin Angular: `sync(escena, ejes, cambio)` tras cada
+  actualización de Chart.js; sin `cambio` solo se mueve la diferencia) y el
+  componente. Chart.js pone ejes y tooltip; sus barras son transparentes
+  y el eje de horas tiene ancho fijo (`HOURS_AXIS_WIDTH`) para que nada se desplace en
+  horizontal al cambiar de modo. Teclado: instantáneo; movimiento reducido: fundido.
 - **Cambios de estado** (contenido que sustituye a otro): directiva `appEnter`
   ([enter-motion.directive.ts](src/app/shared/enter-motion.directive.ts),
   presets `swap`/`fade`/`reveal`/`pop`). No se ejecuta en la carga inicial ni si

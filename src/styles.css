@@ -35,17 +35,13 @@
   /* Chart tokens (re-used by monthly-chart) */
   --tt-chart-grid: rgba(148, 163, 184, 0.25);
   --tt-chart-tick: #64748b;
-  --tt-chart-marker: rgba(148, 163, 184, 0.6);
   --tt-chart-tooltip-bg: rgba(15, 23, 42, 0.92);
   --tt-chart-tooltip-text: #f8fafc;
 
   /* Chart series (read by monthly-chart through cssVar) */
-  --tt-chart-line: #4f46e5;
-  --tt-chart-fill-top: rgba(79, 70, 229, 0.25);
-  --tt-chart-fill-bottom: rgba(79, 70, 229, 0);
-  --tt-chart-target: rgba(99, 102, 241, 0.3);
-  --tt-chart-expected: rgba(79, 70, 229, 0.35);
-  --tt-chart-expected-point: rgba(79, 70, 229, 0.5);
+  --tt-chart-short: #818cf8;        /* indigo-400: worked, short of the goal */
+  --tt-chart-done: #34d399;         /* emerald-400: goal reached */
+  --tt-chart-mark: #f59e0b;         /* amber-500: the goal itself */
 
   /* Switch (app-toggle) */
   --tt-toggle-off: #cbd5e1;         /* slate-300 */
@@ -101,16 +97,12 @@ html.dark {
 
   --tt-chart-grid: rgba(163, 163, 163, 0.18);
   --tt-chart-tick: #a3a3a3;
-  --tt-chart-marker: rgba(163, 163, 163, 0.45);
   --tt-chart-tooltip-bg: rgba(10, 10, 10, 0.95);
   --tt-chart-tooltip-text: #e5e5e5;
 
-  --tt-chart-line: #818cf8;
-  --tt-chart-fill-top: rgba(129, 140, 248, 0.28);
-  --tt-chart-fill-bottom: rgba(129, 140, 248, 0);
-  --tt-chart-target: rgba(129, 140, 248, 0.32);
-  --tt-chart-expected: rgba(129, 140, 248, 0.4);
-  --tt-chart-expected-point: rgba(129, 140, 248, 0.55);
+  --tt-chart-short: #6d78e8;
+  --tt-chart-done: #2fbf8a;
+  --tt-chart-mark: #fbbf24;         /* amber-400 */
 
   --tt-toggle-off: #3f3f3f;
   --tt-toggle-on: #6366f1;
