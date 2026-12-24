@@ -121,7 +121,8 @@ export class BeadPile {
     }
     this.beads = this.beads.filter((b) => b.state !== 'leaving' || b.y > -3 * this.radius);
 
-    for (let k = 0; k < ITERATIONS; k++) this.separate(bodies);
+    const pairs = this.closePairs(bodies);
+    for (let k = 0; k < ITERATIONS; k++) this.separate(bodies, pairs);
 
     const still = STILL + Math.max(0, this.unrest - 2.5) * 0.1;
     for (const body of bodies) {
@@ -146,28 +147,46 @@ export class BeadPile {
     this.calm = this.quietSteps > 12;
   }
 
-  private separate(bodies: Body[]): void {
-    const { width, height, pointer } = this;
+  /**
+   * Beads that touch, or could come to touch while the overlaps of this step
+   * are undone. Found once per step: the rest need no check on each iteration.
+   */
+  private closePairs(bodies: Body[]): Body[] {
+    const pairs: Body[] = [];
     for (let i = 0; i < bodies.length; i++) {
       const a = bodies[i];
       for (let j = i + 1; j < bodies.length; j++) {
         const b = bodies[j];
-        const min = a.r + b.r;
+        const reach = a.r + b.r + this.radius;
         const dy = b.bead.y - a.bead.y;
-        if (dy > min || dy < -min) continue;
+        if (dy > reach || dy < -reach) continue;
         const dx = b.bead.x - a.bead.x;
-        const d2 = dx * dx + dy * dy;
-        if (d2 >= min * min) continue;
-        const d = Math.sqrt(d2) || 0.01;
-        // Lighter beads give way; a capped push never makes them explode.
-        const push = Math.min(min - d, this.radius * 0.25) / d;
-        const share = (b.r * b.r) / (a.r * a.r + b.r * b.r || 1);
-        a.bead.x -= dx * push * share;
-        a.bead.y -= dy * push * share;
-        b.bead.x += dx * push * (1 - share);
-        b.bead.y += dy * push * (1 - share);
-        a.touching = b.touching = true;
+        if (dx * dx + dy * dy < reach * reach) pairs.push(a, b);
       }
+    }
+    return pairs;
+  }
+
+  /** @param pairs flat list: each bead of a pair after the other. */
+  private separate(bodies: Body[], pairs: Body[]): void {
+    const { width, height, pointer } = this;
+    for (let i = 0; i < pairs.length; i += 2) {
+      const a = pairs[i];
+      const b = pairs[i + 1];
+      const min = a.r + b.r;
+      const dy = b.bead.y - a.bead.y;
+      const dx = b.bead.x - a.bead.x;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= min * min) continue;
+      const d = Math.sqrt(d2) || 0.01;
+      // Lighter beads give way; a capped push never makes them explode.
+      const push = Math.min(min - d, this.radius * 0.25) / d;
+      const share = (b.r * b.r) / (a.r * a.r + b.r * b.r || 1);
+      a.bead.x -= dx * push * share;
+      a.bead.y -= dy * push * share;
+      b.bead.x += dx * push * (1 - share);
+      b.bead.y += dy * push * (1 - share);
+      a.touching = b.touching = true;
     }
     for (const body of bodies) {
       const { bead, r } = body;

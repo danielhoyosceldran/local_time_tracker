@@ -77,6 +77,8 @@ function findPores(nodes: Node[], near: number[][], radius: number): Pore[] {
       if (j < i) continue;
       for (let t = s + 1; t < list.length; t++) {
         const k = list[t];
+        // Too far apart for one ball to touch both.
+        if (!within(nodes[j], nodes[k], nodes[j].r + nodes[k].r + 2 * OPEN * radius)) continue;
         const ball = ballBetween(nodes[i], nodes[j], nodes[k]);
         if (!ball || ball.r > OPEN * radius) continue;
         if (list.some((o) => o !== j && o !== k && inside(nodes[o], ball))) continue;
@@ -194,14 +196,21 @@ function ballBetween(a: Node, b: Node, c: Node): Ball | null {
   if (root < 0 || Math.abs(qa) < 1e-9) return null;
   const s = Math.sqrt(root);
   const least = -Math.min(a.r, b.r, c.r);
-  const found = [(-qb - s) / qa, (-qb + s) / qa].filter((r) => r > least);
-  if (!found.length) return null;
-  const r = Math.min(...found);
+  const r1 = (-qb - s) / qa;
+  const r2 = (-qb + s) / qa;
+  const r = r1 > least && (r1 < r2 || r2 <= least) ? r1 : r2;
+  if (r <= least) return null;
   return { x: a.x + x0 + x1 * r, y: a.y + y0 + y1 * r, r };
 }
 
 function inside(node: Node, pore: Ball): boolean {
-  return Math.hypot(node.x - pore.x, node.y - pore.y) < node.r + pore.r - 1e-6;
+  return within(node, pore, node.r + pore.r - 1e-6);
+}
+
+function within(a: { x: number; y: number }, b: { x: number; y: number }, reach: number): boolean {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return reach > 0 && dx * dx + dy * dy < reach * reach;
 }
 
 function triangle(a: Node, b: Node, c: Node): string {

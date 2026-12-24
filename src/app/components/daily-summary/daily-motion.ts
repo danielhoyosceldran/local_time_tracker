@@ -465,21 +465,20 @@ export class DailyMotion {
       width,
       height,
     );
+    const shades = packed.map((bead) => css(scale(this.colorOf(bead, false), 0.8)));
     let outline = body.solid;
     if (outline) {
       ctx.save();
       ctx.clip(new Path2D(outline));
       // Wide first, so no pore is left unpainted; then each one near its bead.
       for (const reach of [radius * 2, radius * 0.6]) {
-        for (const bead of packed) {
-          this.disc(bead, pile.radiusOf(bead) + reach, scale(this.colorOf(bead, false), 0.8));
-        }
+        packed.forEach((bead, i) => this.disc(bead, pile.radiusOf(bead) + reach, shades[i]));
       }
       ctx.restore();
     }
     for (const { path, alpha, disc } of body.fading) {
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = css(scale(this.colorOf(packed[disc], false), 0.8));
+      ctx.fillStyle = shades[disc];
       ctx.fill(new Path2D(path));
       if (alpha > 0.5) outline += path;
     }
@@ -487,15 +486,15 @@ export class DailyMotion {
     for (const bead of pile.beads) {
       const r = pile.radiusOf(bead);
       if (bead.y < -r) continue;
-      this.disc(bead, r, this.colorOf(bead));
+      this.disc(bead, r, css(this.colorOf(bead)));
       outline += circlePath(bead.x, bead.y, r);
     }
     this.inverse.style.clipPath = `path("${outline || 'M0 0'}")`;
   }
 
-  private disc(bead: Bead, r: number, color: Rgb): void {
+  private disc(bead: Bead, r: number, color: string): void {
     const ctx = this.ctx!;
-    ctx.fillStyle = css(color);
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(bead.x, bead.y, r, 0, Math.PI * 2);
     ctx.fill();
