@@ -4,6 +4,7 @@ import { ViewStateService } from '../../services/view-state.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n';
 import { ModalA11yDirective } from '../../shared/modal-a11y.directive';
+import { modalEnter, modalLeave } from '../../shared/modal-motion';
 
 /** Keys shown in the cheat sheet, in order. Labels are translation keys. */
 const SHORTCUTS: { keys: string[]; labelKey: TranslationKey }[] = [
@@ -46,7 +47,8 @@ function isActivatable(target: EventTarget | null): boolean {
   template: `
     @if (view.shortcutsOpen()) {
       <div
-        animate.leave="tt-leave"
+        (animate.enter)="modalEnter($event)"
+        (animate.leave)="modalLeave($event)"
         class="tt-backdrop fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
         (click)="close()"
       >
@@ -88,6 +90,8 @@ function isActivatable(target: EventTarget | null): boolean {
   `,
 })
 export class KeyboardShortcutsComponent {
+  protected readonly modalEnter = modalEnter;
+  protected readonly modalLeave = modalLeave;
   protected readonly view = inject(ViewStateService);
   private readonly entries = inject(TimeEntryService);
   protected readonly shortcuts = SHORTCUTS;

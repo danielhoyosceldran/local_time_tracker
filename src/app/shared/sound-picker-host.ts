@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { SoundPickerModalComponent } from './sound-picker-modal';
 import { SoundPickerService } from './sound-picker.service';
 import { SoundId } from './sounds';
+import { modalEnter, modalLeave } from './modal-motion';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -11,7 +12,8 @@ import { SoundId } from './sounds';
   template: `
     @if (svc.request(); as r) {
       <app-sound-picker-modal
-        animate.leave="tt-leave"
+        (animate.enter)="modalEnter($event)"
+        (animate.leave)="modalLeave($event)"
         [title]="r.title"
         [current]="r.current()"
         (soundSelected)="onSelect(r.onSelect, $event)"
@@ -21,6 +23,8 @@ import { SoundId } from './sounds';
   `,
 })
 export class SoundPickerHostComponent {
+  protected readonly modalEnter = modalEnter;
+  protected readonly modalLeave = modalLeave;
   svc = inject(SoundPickerService);
 
   onSelect(cb: (id: SoundId) => void, id: SoundId): void {

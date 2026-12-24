@@ -8,6 +8,7 @@ import { MobileNavMenuComponent } from '../mobile-nav-menu/mobile-nav-menu';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { WrappedService } from '../../services/wrapped.service';
 import { WrappedModalComponent } from '../wrapped-modal/wrapped-modal';
+import { modalEnter, modalLeave } from '../../shared/modal-motion';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -130,17 +131,17 @@ import { WrappedModalComponent } from '../wrapped-modal/wrapped-modal';
     }
     @if (modalOpen()) {
       @defer (on immediate) {
-        <app-release-notes-modal animate.leave="tt-leave" [releases]="modalReleases()" (close)="closeModal()" />
+        <app-release-notes-modal (animate.enter)="modalEnter($event)" (animate.leave)="modalLeave($event)" [releases]="modalReleases()" (close)="closeModal()" />
       }
     }
     @if (wrapped.open() && wrapped.data(); as w) {
       @defer (on immediate) {
-        <app-wrapped-modal animate.leave="tt-leave" [data]="w" (close)="wrapped.close()" />
+        <app-wrapped-modal (animate.enter)="modalEnter($event)" (animate.leave)="modalLeave($event)" [data]="w" (close)="wrapped.close()" />
       }
     }
     @if (settingsOpen()) {
       @defer (on immediate) {
-        <app-settings-modal animate.leave="tt-leave" (close)="closeSettings()" />
+        <app-settings-modal (animate.enter)="modalEnter($event)" (animate.leave)="modalLeave($event)" (close)="closeSettings()" />
       }
     }
     @if (mobileMenuOpen()) {
@@ -167,6 +168,8 @@ import { WrappedModalComponent } from '../wrapped-modal/wrapped-modal';
   `],
 })
 export class DashboardNavComponent implements OnInit {
+  protected readonly modalEnter = modalEnter;
+  protected readonly modalLeave = modalLeave;
   svc = inject(ReleaseNotesService);
   viewState = inject(ViewStateService);
   wrapped = inject(WrappedService);

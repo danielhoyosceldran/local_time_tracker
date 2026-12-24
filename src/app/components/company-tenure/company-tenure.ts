@@ -10,6 +10,7 @@ import {
 } from '../../services/tenure-celebration.service';
 import { TenureCelebrationModalComponent } from '../tenure-celebration-modal/tenure-celebration-modal';
 import { WriteActionDirective } from '../../shared/write-action.directive';
+import { modalEnter, modalLeave } from '../../shared/modal-motion';
 
 interface Tenure {
   years: number;
@@ -126,12 +127,14 @@ interface Tenure {
 
     @if (celebration(); as m) {
       @defer (on immediate) {
-        <app-tenure-celebration-modal animate.leave="tt-leave" [milestone]="m" (close)="celebration.set(null)" />
+        <app-tenure-celebration-modal (animate.enter)="modalEnter($event)" (animate.leave)="modalLeave($event)" [milestone]="m" (close)="celebration.set(null)" />
       }
     }
   `,
 })
 export class CompanyTenureComponent implements OnInit, OnDestroy {
+  protected readonly modalEnter = modalEnter;
+  protected readonly modalLeave = modalLeave;
   private settings = inject(SettingsService);
   private celebrations = inject(TenureCelebrationService);
 

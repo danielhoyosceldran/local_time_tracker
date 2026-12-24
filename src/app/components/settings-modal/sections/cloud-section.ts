@@ -10,6 +10,7 @@ import { CloudAuthError, CloudAuthService } from '../../../services/cloud/cloud-
 import { CloudOutboxService } from '../../../services/cloud/cloud-outbox.service';
 import { CloudSyncService, CloudSyncState } from '../../../services/cloud/cloud-sync.service';
 import { migrationSqlSince } from '../../../services/cloud/cloud-schema';
+import { modalEnter, modalLeave } from '../../../shared/modal-motion';
 
 const STATE_KEYS: Record<CloudSyncState, TranslationKey> = {
   disabled: 'cloud.state.disabled',
@@ -191,7 +192,7 @@ const AUTH_ERROR_KEYS: Record<CloudAuthError, TranslationKey> = {
       </div>
 
       @if (confirmSignOut()) {
-        <div animate.leave="tt-leave" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div (animate.enter)="modalEnter($event)" (animate.leave)="modalLeave($event)" class="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div class="tt-backdrop absolute inset-0 bg-slate-900/40 backdrop-blur-sm" aria-hidden="true" (click)="confirmSignOut.set(false)"></div>
           <div role="dialog" aria-modal="true" aria-labelledby="cloud-signout-title"
             class="tt-modal relative z-10 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-slate-200/60 w-[min(90vw,400px)] p-6">
@@ -215,6 +216,8 @@ const AUTH_ERROR_KEYS: Record<CloudAuthError, TranslationKey> = {
   `,
 })
 export class CloudSectionComponent {
+  protected readonly modalEnter = modalEnter;
+  protected readonly modalLeave = modalLeave;
   protected auth = inject(CloudAuthService);
   protected sync = inject(CloudSyncService);
   protected outbox = inject(CloudOutboxService);

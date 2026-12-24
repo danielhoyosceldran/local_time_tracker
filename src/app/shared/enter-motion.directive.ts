@@ -103,13 +103,14 @@ export class EnterMotionDirective implements OnInit {
   }
 
   /**
-   * True when something above is already animating in: another appEnter, or a
-   * finite CSS keyframe entrance such as .tt-modal. Transitions and looping
-   * animations (animate-pulse) don't count.
+   * True when something above is already animating in: another appEnter, a
+   * modal still entering (GSAP, see modal-motion.ts) or a finite CSS keyframe
+   * entrance. Transitions and looping animations (animate-pulse) don't count.
    */
   private ancestorIsEntering(): boolean {
     for (let node = this.el.parentElement; node; node = node.parentElement) {
       if (node.hasAttribute(ENTERING_ATTR)) return true;
+      if (node.classList.contains('tt-modal') && !node.hasAttribute('data-settled')) return true;
       const entering = node
         .getAnimations()
         .some(

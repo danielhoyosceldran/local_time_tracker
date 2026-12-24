@@ -231,7 +231,7 @@ conjunto de utilidades Tailwind que usa la app. Si usas clases estándar
 ## Animaciones
 
 Tailwind + CSS + Web Animations API; `gsap` solo para lo que CSS no resuelve bien
-(hoy, el pomodoro, el progreso diario y semanal y el calendario). Reutiliza esto en vez de
+(hoy, el pomodoro, el progreso diario y semanal, el calendario y los modales). Reutiliza esto en vez de
 inventar curvas o duraciones nuevas:
 
 - **Curvas** (tokens en [src/styles.css](src/styles.css), en Tailwind como
@@ -246,11 +246,16 @@ inventar curvas o duraciones nuevas:
   `active:scale-[0.97]` en los grandes, `0.98` en tarjetas enteras.
 - **Solo `transform`/`opacity`** para lo que se repinta a menudo (las barras y el
   "depósito" se actualizan cada segundo con el timer).
-- **Modales / popovers / banners:** clases `tt-backdrop`, `tt-modal`,
-  `tt-popover` (+ `origin-*` hacia su disparador), `tt-banner-top|bottom`. Para la
-  salida, `animate.leave="tt-leave"` **en el nodo que se elimina**: la raíz del
-  `@if` o el host del componente en la plantilla del padre (Angular solo anima
-  la salida del nodo raíz eliminado, no de sus descendientes).
+- **Modales** (GSAP, [modal-motion.ts](src/app/shared/modal-motion.ts)): en el
+  nodo que se añade y elimina, `(animate.enter)="modalEnter($event)"` y
+  `(animate.leave)="modalLeave($event)"`; dentro, `.tt-backdrop` funde y
+  `.tt-modal` sube con un rebote leve (mayor con `.tt-celebrate`). Entrada 360 ms,
+  salida 180 ms. Con teclado es instantáneo; con movimiento reducido, fundido.
+- **Popovers / banners:** clases `tt-popover` (+ `origin-*` hacia su disparador),
+  `tt-banner-top|bottom`. Para la salida, `animate.leave="tt-leave"` **en el nodo
+  que se elimina**: la raíz del `@if` o el host del componente en la plantilla del
+  padre (Angular solo anima la salida del nodo raíz eliminado, no de sus
+  descendientes).
 - **Tarjeta de dos modos** (timer ⇄ añadir intervalo): las caras se deslizan en
   horizontal como dos páginas contiguas (timer a la izquierda), 280 ms con
   `--ease-in-out`, clases `tt-slide-in-next|prev` / `tt-slide-out-next|prev` y

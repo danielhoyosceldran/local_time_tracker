@@ -4,6 +4,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { TimeEntryService } from '../../services/time-entry';
 import { CloudSyncService, FirstConnectionChoice } from '../../services/cloud/cloud-sync.service';
 import { downloadBackup } from '../../utils/download';
+import { modalEnter, modalLeave } from '../../shared/modal-motion';
 
 /**
  * Shown when a device with local data signs in to an account its copy is not
@@ -19,7 +20,7 @@ import { downloadBackup } from '../../utils/download';
   imports: [TranslatePipe],
   template: `
     @if (sync.firstConnection(); as fc) {
-      <div animate.leave="tt-leave" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div (animate.enter)="modalEnter($event)" (animate.leave)="modalLeave($event)" class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="tt-backdrop absolute inset-0 bg-slate-900/40 backdrop-blur-sm" aria-hidden="true"></div>
         <div role="dialog" aria-modal="true" aria-labelledby="cloud-first-title"
           class="tt-modal relative z-10 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-slate-200/60 w-[min(92vw,480px)] p-6">
@@ -74,6 +75,8 @@ import { downloadBackup } from '../../utils/download';
   `,
 })
 export class CloudFirstConnectionComponent {
+  protected readonly modalEnter = modalEnter;
+  protected readonly modalLeave = modalLeave;
   protected sync = inject(CloudSyncService);
   private time = inject(TimeEntryService);
 
