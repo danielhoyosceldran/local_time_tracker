@@ -156,7 +156,8 @@ export class DailyMotion {
       if (lit && !still) bead.vy -= 260;
     }
     this.rain(missing);
-    this.keepPainting(1);
+    // Called every second: a pile where nothing changed must stay asleep.
+    if (changed || reached !== wasReached) this.keepPainting(1);
 
     if (instant || (this.reduced && changed)) {
       pile.settle();
@@ -166,7 +167,7 @@ export class DailyMotion {
     }
     if (reached !== wasReached) this.goalChanged(reached, still, closed);
     else if (closed && !still) this.hourClosed(closed);
-    this.wake();
+    if (!pile.calm) this.wake();
   }
 
   private create(index: number, size: number, done: boolean): Bead {
