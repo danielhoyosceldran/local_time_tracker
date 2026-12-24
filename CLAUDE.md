@@ -341,6 +341,8 @@ inventar curvas o duraciones nuevas:
   cierra por el mismo camino con otro clic en cualquier punto, la cruz o Escape. Tras un toque la
   tarjeta está de día, así que la noche cae desde el dedo. Con teclado es instantáneo;
   movimiento reducido: fundido.
+  Paleta plana: un violeta liso (`--tt-night`), estrellas blancas y líneas violeta; el halo
+  solo aparece al encenderse, al señalar y al celebrar.
   Piezas comunes en [shared/sky/](src/app/shared/sky/): `constellations.ts` (catálogo),
   `sky-layout.ts` (reparto) y `sky.ts` (simulación), puros y testeados, y `sky-paint.ts`
   (canvas). Motores sin Angular: `tenure-motion.ts` (tarjeta; el estado llega con

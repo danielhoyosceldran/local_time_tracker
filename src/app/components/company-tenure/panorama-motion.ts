@@ -8,8 +8,8 @@ import { skyCount, TenureMotion, TenureState } from './tenure-motion';
 const STEP = 1 / 120;
 const OPEN_SECONDS = 0.6;
 const CLOSE_SECONDS = 0.45;
-/** Width of the soft edge when the night falls from a tap. */
-const DUSK = 120;
+/** Just enough to smooth the edge of the night: it is a clean cut. */
+const DUSK = 1.5;
 
 const mix = (from: number, to: number, t: number) => from + (to - from) * t;
 

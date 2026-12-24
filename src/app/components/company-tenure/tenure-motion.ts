@@ -16,8 +16,8 @@ const STEP = 1 / 120;
 const NEAR = 6;
 /** A pointer just crossing the card does not bring the night. */
 const INTENT = 0.08;
-/** Width of the soft edge between day and night. */
-const DUSK = 48;
+/** Just enough to smooth the edge of the night: it is a clean cut. */
+const DUSK = 1.5;
 
 /** Constellations shown for a length of service: finished years + current one. */
 export function skyCount(years: number): number {
@@ -370,7 +370,7 @@ export class TenureMotion {
   };
 
   private get starSize(): number {
-    return Math.min(1.7, Math.max(0.85, this.canvas.clientWidth / 260));
+    return Math.min(1.7, Math.max(1.2, this.canvas.clientWidth / 220));
   }
 
   private paint(): void {

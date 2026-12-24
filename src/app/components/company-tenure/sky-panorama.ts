@@ -51,8 +51,8 @@ export interface SkyYear {
         @for (year of years(); track year.id; let i = $index) {
           <li class="absolute left-0 top-0 text-center leading-tight text-[10px] sm:text-xs">
             <span class="block truncate font-semibold transition-colors duration-150"
-              [class]="focus() === i ? 'text-white' : 'text-indigo-200'">{{ 'sky.' + year.id | t }}</span>
-            <span class="block truncate text-indigo-300 text-[9px] sm:text-[11px]">
+              [class]="focus() === i ? 'text-white' : 'text-violet-200'">{{ 'sky.' + year.id | t }}</span>
+            <span class="block truncate text-violet-300 text-[9px] sm:text-[11px]">
               @if (year.months !== null) { {{ 'tenure.skyMonths' | t: { done: year.months } }} } @else { {{ year.period }} }
             </span>
           </li>
@@ -61,7 +61,7 @@ export interface SkyYear {
 
       <!-- Copies of the title and figures of the card: they fly out of it. -->
       <div data-fly="title" aria-hidden="true" class="absolute left-5 top-5 flex items-center gap-3">
-        <svg class="w-6 h-6 text-indigo-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-6 h-6 text-violet-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
             d="M20 7H4a1 1 0 00-1 1v11a1 1 0 001 1h16a1 1 0 001-1V8a1 1 0 00-1-1zM8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/>
         </svg>
@@ -72,11 +72,11 @@ export interface SkyYear {
       <div class="absolute inset-x-0 bottom-6 sm:bottom-8 flex justify-center pointer-events-none">
         <div data-fly="data" class="text-[16px] sm:text-[21px] leading-none text-center">
           <div class="flex justify-center items-baseline gap-[0.667em] font-mono text-[1.5em] font-extrabold">
-            <span>{{ t.years }}<span class="text-indigo-200 ml-[0.33em] font-sans text-[0.667em] font-medium">{{ (t.years === 1 ? 'tenure.yearOne' : 'tenure.years') | t }}</span></span>
-            <span>{{ t.months }}<span class="text-indigo-200 ml-[0.33em] font-sans text-[0.667em] font-medium">{{ (t.months === 1 ? 'tenure.monthOne' : 'tenure.months') | t }}</span></span>
-            <span>{{ t.days }}<span class="text-indigo-200 ml-[0.33em] font-sans text-[0.667em] font-medium">{{ (t.days === 1 ? 'tenure.dayOne' : 'tenure.days') | t }}</span></span>
+            <span>{{ t.years }}<span class="text-violet-200 ml-[0.33em] font-sans text-[0.667em] font-medium">{{ (t.years === 1 ? 'tenure.yearOne' : 'tenure.years') | t }}</span></span>
+            <span>{{ t.months }}<span class="text-violet-200 ml-[0.33em] font-sans text-[0.667em] font-medium">{{ (t.months === 1 ? 'tenure.monthOne' : 'tenure.months') | t }}</span></span>
+            <span>{{ t.days }}<span class="text-violet-200 ml-[0.33em] font-sans text-[0.667em] font-medium">{{ (t.days === 1 ? 'tenure.dayOne' : 'tenure.days') | t }}</span></span>
           </div>
-          <div class="text-indigo-200 mt-[0.5em] leading-[1.35] whitespace-nowrap">
+          <div class="text-violet-200 mt-[0.5em] leading-[1.35] whitespace-nowrap">
             @if (pointed(); as p) {
               <span class="font-bold text-white">{{ 'sky.' + p.id | t }}</span> · {{ p.period }}
             } @else {
@@ -87,7 +87,7 @@ export interface SkyYear {
       </div>
 
       <button type="button" data-autofocus [attr.aria-label]="'common.close' | t"
-        class="absolute right-4 top-4 w-11 h-11 rounded-full flex items-center justify-center text-indigo-100 hover:bg-white/10 hover:text-white transition active:scale-95 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-white"
+        class="absolute right-4 top-4 w-11 h-11 rounded-full flex items-center justify-center text-violet-100 hover:bg-white/10 hover:text-white transition active:scale-95 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
         <svg aria-hidden="true" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <path d="M6 6l12 12M18 6L6 18" />

@@ -3,14 +3,14 @@
   height: 100%;
 }
 
-/* The same night in both themes: dark above, violet by the horizon. */
+/* The same night in both themes: one flat violet. */
 .night {
   background: var(--tt-night);
   color: #fff;
 }
 
 .night .soft {
-  color: #c7d2fe;
+  color: #ddd6fe;
 }
 
 /* Night covers the edit button, so mirror its focus ring on the copy. */

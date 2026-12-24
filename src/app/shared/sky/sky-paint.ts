@@ -4,7 +4,10 @@ import { Figure, igniteAt, lineProgress, Sky } from './sky';
 
 type Rgb = readonly [number, number, number];
 
-/** Star colours by B−V index, a touch more saturated than the eye sees them. */
+/**
+ * Star colours by B−V index. The sky is flat, white stars on one violet: the
+ * real colours only show in the light a star gives off when something happens.
+ */
 const TINTS: [number, Rgb][] = [
   [0, [178, 204, 255]],
   [0.4, [236, 242, 255]],
@@ -12,7 +15,8 @@ const TINTS: [number, Rgb][] = [
   [1.3, [255, 214, 160]],
   [Infinity, [255, 180, 128]],
 ];
-const LINE: Rgb = [196, 181, 253];
+const LINE: Rgb = [139, 92, 246]; // violet-500
+const LINE_LIT: Rgb = [221, 214, 254]; // violet-200
 const GOLD: Rgb = [253, 224, 141];
 
 const rgba = (c: Rgb, alpha: number) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})`;
@@ -67,7 +71,7 @@ export interface PaintOptions {
 }
 
 export function paintSky(ctx: CanvasRenderingContext2D, sky: Sky, o: PaintOptions): void {
-  ctx.fillStyle = '#e0e7ff';
+  ctx.fillStyle = '#8b5cf6';
   o.dust.forEach((d, i) => {
     const shimmer = o.twinkle ? 0.75 + 0.25 * Math.sin(sky.time * (0.8 + (i % 7) * 0.25) + i) : 1;
     ctx.globalAlpha = Math.min(1, d.alpha * o.dustAlpha * shimmer);
@@ -93,11 +97,14 @@ function paintFigure(ctx: CanvasRenderingContext2D, sky: Sky, f: Figure, o: Pain
   // Stars shrink with a small figure, or their glow would blur its shape.
   const fine = Math.min(1, Math.max(0.6, (f.scale * 100) / 75));
 
-  const rgb = LINE.map((c, i) => c + (GOLD[i] - c) * f.flash) as unknown as Rgb;
+  const rgb = LINE.map((c, i) => {
+    const lit = c + (LINE_LIT[i] - c) * f.glow;
+    return lit + (GOLD[i] - lit) * f.flash;
+  }) as unknown as Rgb;
   ctx.strokeStyle = rgba(rgb, 1);
   ctx.lineCap = 'round';
-  ctx.globalAlpha = Math.min(1, (0.42 + 0.5 * bright) * presence);
-  ctx.lineWidth = (0.8 + 0.5 * bright) * Math.max(0.7, o.starSize * (0.55 + 0.45 * f.near));
+  ctx.globalAlpha = Math.min(1, (0.85 + 0.15 * bright) * presence);
+  ctx.lineWidth = (1 + 0.5 * bright) * Math.max(0.7, o.starSize * (0.55 + 0.45 * f.near));
   ctx.beginPath();
   for (const [a, b] of lines) {
     const progress = lineProgress(a, b, count, f.drawn);
@@ -113,8 +120,8 @@ function paintFigure(ctx: CanvasRenderingContext2D, sky: Sky, f: Figure, o: Pain
     const size = o.starSize * fine * (0.5 + 0.5 * f.near) * Math.max(0.55, 2 - star.magnitude * 0.3);
     if (igniteAt(i, count) > f.drawn + 1e-6) {
       // A month still to come: a faint point waiting for its turn.
-      ctx.globalAlpha = 0.6 * f.shown * presence;
-      ctx.fillStyle = '#c7d2fe';
+      ctx.globalAlpha = f.shown * presence;
+      ctx.fillStyle = '#7c3aed';
       ctx.beginPath();
       ctx.arc(x, y, size * 0.6, 0, 7);
       ctx.fill();
@@ -123,11 +130,14 @@ function paintFigure(ctx: CanvasRenderingContext2D, sky: Sky, f: Figure, o: Pain
     const twinkle = o.twinkle ? 1 + 0.16 * Math.sin(sky.time * (2.1 + (i % 5) * 0.7) + i * 2.4) : 1;
     const heat = f.heat[i];
     const tint = tintOf(star.colour);
+    const glow = Math.min(1, 0.9 * bright + heat);
     const spread = size * (7 + 5 * bright + 9 * heat) * twinkle;
-    ctx.globalAlpha = Math.min(1, (0.6 + 0.3 * bright + 0.4 * heat) * presence);
-    ctx.drawImage(halo(tint), x - spread / 2, y - spread / 2, spread, spread);
+    if (glow > 0.01) {
+      ctx.globalAlpha = glow * presence;
+      ctx.drawImage(halo(tint), x - spread / 2, y - spread / 2, spread, spread);
+    }
     ctx.globalAlpha = presence;
-    ctx.fillStyle = heat > 0.3 ? '#ffffff' : rgba(TINTS[tint][1], 1);
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(x, y, size * (1 + 0.7 * heat), 0, 7);
     ctx.fill();
@@ -145,7 +155,7 @@ function paintMeteors(ctx: CanvasRenderingContext2D, sky: Sky): void {
     const trail = ctx.createLinearGradient(m.x, m.y, x, y);
     trail.addColorStop(0, 'rgba(255, 251, 235, 1)');
     trail.addColorStop(0.3, rgba(GOLD, 0.6));
-    trail.addColorStop(1, rgba(LINE, 0));
+    trail.addColorStop(1, rgba(LINE_LIT, 0));
     ctx.globalAlpha = Math.min(1, t * 8) * (1 - t * t);
     ctx.strokeStyle = trail;
     ctx.lineWidth = m.size;

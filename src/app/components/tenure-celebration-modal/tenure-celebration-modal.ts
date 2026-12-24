@@ -73,7 +73,7 @@ import { CelebrationMotion } from './celebration-motion';
     </div>
   `,
   styles: `
-    .night { background: linear-gradient(#070b22, #15123f 60%, #33205f); }
+    .night { background: var(--tt-night); }
   `,
 })
 export class TenureCelebrationModalComponent implements OnDestroy {

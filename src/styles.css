@@ -52,7 +52,7 @@
   --tt-toggle-knob: #ffffff;
 
   /* Company tenure (violet family) */
-  --tt-night: linear-gradient(#0a0f2c, #1b1650 58%, #43287f); /* seniority sky, both themes */
+  --tt-night: #2e1065;              /* violet-950: seniority sky, both themes */
   --tt-tenure: #7c3aed;             /* violet-600: text, icons, buttons */
   --tt-tenure-strong: #6d28d9;      /* violet-700: button hover */
   --tt-tenure-mid: #8b5cf6;         /* violet-500: months figure */
